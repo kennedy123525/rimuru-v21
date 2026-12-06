@@ -226,6 +226,11 @@ async function handleMessage(sock, msg) {
   };
   // Ignore list: people the owner told Rimuru to ignore get total silence.
   if (!ctx.isOwner && settings.isIgnored(senderNum)) return;
+  // Jail: in a group, delete everything a jailed person sends.
+  if (isGroup && !ctx.isOwner && settings.isJailed(jid, senderNum)) {
+    await sock.sendMessage(jid, { delete: msg.key }).catch((e) => log.warn('Jail delete failed:', e.message));
+    return;
+  }
 
   ctx.addressed = isAddressed(ctx, botNumbers(sock));
 
