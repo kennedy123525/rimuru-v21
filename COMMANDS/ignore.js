@@ -1,6 +1,6 @@
-const settings = require("../../lib/settings")
-const { numberOf } = require("../../lib/jid")
-const { unwrap, getContext } = require("../../lib/helpers")
+const settings = require("../lib/settings")
+const { numberOf } = require("../lib/jid")
+const { unwrap, getContext } = require("../lib/helpers")
 
 module.exports = {
   name: "ignore",
