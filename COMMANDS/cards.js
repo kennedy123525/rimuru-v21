@@ -20,7 +20,7 @@ module.exports = [
     },
   },
   {
-    name: 'claim', category: 'GAMES', menu: ['claim'],
+    name: 'grab', category: 'GAMES', menu: ['grab'],
     run: (ctx) => {
       const card = settings.getSpawn(ctx.jid);
       if (!card) return ctx.reply('No card to claim right now.');
