@@ -224,6 +224,8 @@ async function handleMessage(sock, msg) {
       sentIds.has(id) || Boolean(participant && botNumbers(sock).includes(numberOf(participant))),
     reply: (t, extra = {}) => sock.sendMessage(jid, { text: t, ...extra }, { quoted: msg }),
   };
+  // Ignore list: people the owner told Rimuru to ignore get total silence.
+  if (!ctx.isOwner && settings.isIgnored(senderNum)) return;
 
   ctx.addressed = isAddressed(ctx, botNumbers(sock));
 
