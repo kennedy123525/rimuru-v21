@@ -1,60 +1,53 @@
-const settings = require('./settings');
-const log = require('./logger');
+const settings = require('../lib/settings');
+const cards = require('../lib/cards');
 
-// Cards spawn 3 times a day at these UTC hours (8am, 2pm, 8pm Nigeria time).
-const SPAWN_HOURS_UTC = [7, 13, 19];
-let lastKey = '';
-
-async function randomCard() {
-  const page = Math.floor(Math.random() * 2000) + 1;
-  const query = `query ($page: Int) { Page(page: $page, perPage: 1) { characters(sort: FAVOURITES_DESC) { id name { full } image { large } media(perPage: 1, sort: POPULARITY_DESC) { nodes { title { romaji } } } } } }`;
-  const res = await fetch('https://graphql.anilist.co', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ query, variables: { page } }),
-  });
-  const json = await res.json();
-  const c = json?.data?.Page?.characters?.[0];
-  if (!c) throw new Error('No character returned');
-  const rarity = page <= 50 ? 'Legendary' : page <= 300 ? 'Epic' : page <= 1000 ? 'Rare' : 'Common';
-  return {
-    id: c.id,
-    name: c.name.full,
-    series: c.media?.nodes?.[0]?.title?.romaji || 'Unknown',
-    image: c.image.large,
-    rarity,
-  };
-}
-
-async function spawnIn(sock, chatId) {
-  const card = await randomCard();
-  settings.setSpawn(chatId, card);
-  await sock.sendMessage(chatId, {
-    image: { url: card.image },
-    caption: `🃏 *A card appeared!*\n\n*${card.name}*\n${card.series}\nRarity: ${card.rarity}\n\nFirst to send *.claim* keeps it!`,
-  });
-}
-
-async function spawnAll(sock) {
-  for (const chatId of settings.cardChats()) {
-    try {
-      await spawnIn(sock, chatId);
-    } catch (e) {
-      log.warn(`Card spawn failed in ${chatId}: ${e.message}`);
-    }
-  }
-}
-
-function startCards(getSock) {
-  setInterval(() => {
-    const now = new Date();
-    if (!SPAWN_HOURS_UTC.includes(now.getUTCHours()) || now.getUTCMinutes() !== 0) return;
-    const key = now.toISOString().slice(0, 13);
-    if (key === lastKey) return;
-    lastKey = key;
-    const sock = getSock();
-    if (sock) spawnAll(sock);
-  }, 30 * 1000);
-}
-
-module.exports = { spawnIn, spawnAll, startCards };
+module.exports = [
+  {
+    name: 'cards', category: 'GAMES', menu: ['cards on', 'cards off'],
+    run: (ctx) => {
+      if (!ctx.isGroup) return ctx.reply('Groups only.');
+      if (!ctx.isOwner) return ctx.reply('Owner only.');
+      const arg = (ctx.argText || '').trim().toLowerCase();
+      if (arg === 'on') {
+        settings.setCardChat(ctx.jid, true);
+        return ctx.reply('Cards are on. I will drop 3 cards a day here.');
+      }
+      if (arg === 'off') {
+        settings.setCardChat(ctx.jid, false);
+        return ctx.reply('Cards are off in this group.');
+      }
+      return ctx.reply('Use .cards on or .cards off');
+    },
+  },
+  {
+    name: 'claim', category: 'GAMES', menu: ['claim'],
+    run: (ctx) => {
+      const card = settings.getSpawn(ctx.jid);
+      if (!card) return ctx.reply('No card to claim right now.');
+      settings.setSpawn(ctx.jid, null);
+      settings.addCard(ctx.senderNum, { name: card.name, series: card.series, rarity: card.rarity, image: card.image });
+      return ctx.reply(`✅ ${ctx.pushName || 'You'} claimed *${card.name}* (${card.rarity})!`);
+    },
+  },
+  {
+    name: 'mycards', category: 'GAMES', menu: ['mycards'],
+    run: (ctx) => {
+      const mine = settings.getCards(ctx.senderNum);
+      if (!mine.length) return ctx.reply("You haven't claimed any cards yet.");
+      const lines = mine.slice(-30).map((c, i) => `${i + 1}. ${c.name} (${c.rarity}) - ${c.series}`);
+      return ctx.reply(`🃏 *Your cards (${mine.length})*\n\n${lines.join('\n')}`);
+    },
+  },
+  {
+    name: 'spawn', category: 'GAMES', menu: ['spawn'],
+    run: async (ctx) => {
+      if (!ctx.isGroup) return ctx.reply('Groups only.');
+      if (!ctx.isOwner) return ctx.reply('Owner only.');
+      try {
+        await cards.spawnIn(ctx.sock, ctx.jid);
+      } catch (e) {
+        return ctx.reply("Couldn't fetch a card: " + e.message);
+      }
+    },
+  },
+];
