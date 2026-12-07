@@ -1,62 +1,137 @@
-// .play — FULL SONG downloader (VECTOR MD APIs by CHAD FDEV).
-// iTunes is only used as a fallback preview if every download API fails.
+
+'use strict';
+
+// RIMURU MUSIC — CHAD FDEV / VECTOR-MD
+// Reliable iTunes search + official 30-second previews.
+// Commands: .play, .song, .music
+
 const config = require('../config');
 const { request } = require('../lib/http');
-const dl = require('../lib/downloader');
+
+const COUNTRY = config.music?.country || 'US';
+
+function clean(value, max = 100) {
+  return String(value || '').replace(/[\r\n]/g, ' ').trim().slice(0, max);
+}
+
+function youtubeSearch(artist, title) {
+  const query = encodeURIComponent(`${artist} ${title}`);
+  return `https://www.youtube.com/results?search_query=${query}`;
+}
 
 module.exports = [
   {
-    name: 'play', category: 'MEDIA', menu: ['play'],
+    name: 'play',
     aliases: ['song', 'music'],
+    category: 'MEDIA',
+    menu: ['play'],
+
     run: async (ctx) => {
-      const q = ctx.argText;
-      if (!q) return ctx.reply('Tell me what to look for. Example: .play artist - song');
+      const query = clean(ctx.argText, 150);
 
-      await ctx.reply(`🔍 Searching: *${q}*...`);
-
-      // ── Full song via the VECTOR MD downloader (CHAD FDEV) ──
-      try {
-        const audio = await dl.ytAudio(q);
-        if (audio && audio.buffer && audio.buffer.length > 10000) {
-          const clean = String(audio.title || q).replace(/[^\w\s\-]/g, '').trim().slice(0, 60) || q;
-          await ctx.sock.sendMessage(ctx.jid, {
-            audio: audio.buffer, mimetype: audio.mimetype, ptt: false,
-            fileName: clean + '.' + audio.ext,
-          }, { quoted: ctx.msg });
-          await ctx.reply(`✅ *${audio.title || q}*\n🎵 Enjoy!\n\n_Powered by VECTOR MD • CHAD FDEV_`);
-          return;
-        }
-      } catch (e) {
-        // fall through to the iTunes preview
+      if (!query) {
+        return ctx.reply('Tell me the song name and artist. Example: .play Rema - Calm Down');
       }
 
-      // ── Fallback: iTunes 30s preview ──
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=1&country=${config.music.country}`;
-      const data = await request(url, { timeoutMs: 15000 });
-      const t = data?.results?.[0];
-      if (!t) return ctx.reply("I couldn't find that one. Try 'artist - song'.");
+      await ctx.reply(`🔎 Searching for *${query}*...`);
 
-      const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(`${t.artistName} ${t.trackName}`)}`;
-      const caption =
-        `*${t.trackName}*\n${t.artistName}${t.collectionName ? `\nAlbum: ${t.collectionName}` : ''}\n\n` +
-        `Listen: ${t.trackViewUrl}\nSearch on YouTube: ${yt}\n\n` +
-        (t.previewUrl ? '(Download APIs failed — sending a 30-second preview. Full song at the links.)' : '(No preview available. Use the links.)');
+      let data;
 
-      if (t.artworkUrl100) {
+      // Search iTunes
+      try {
+        const url =
+          `https://itunes.apple.com/search?term=${encodeURIComponent(query)}` +
+          `&media=music&entity=song&limit=5&country=${encodeURIComponent(COUNTRY)}`;
+
+        data = await request(url, { timeoutMs: 20000 });
+
+        if (!data || !Array.isArray(data.results)) {
+          throw new Error('Invalid music search response');
+        }
+      } catch (error) {
+        console.error('[play] Search error:', error.message);
+        return ctx.reply(
+          '❌ Music search is temporarily unavailable. Please try again shortly.'
+        );
+      }
+
+      if (!data.results.length) {
+        return ctx.reply(
+          `❌ I couldn't find *${query}*. Try the artist name and song title.`
+        );
+      }
+
+      // Prefer a result that has a playable preview
+      const track =
+        data.results.find(item => item.previewUrl) ||
+        data.results[0];
+
+      const title = clean(track.trackName);
+      const artist = clean(track.artistName);
+      const album = clean(track.collectionName);
+      const listenLink = track.trackViewUrl || '';
+      const ytLink = youtubeSearch(artist, title);
+
+      const caption = [
+        `🎵 *${title || query}*`,
+        `👤 Artist: ${artist || 'Unknown'}`,
+        album ? `💿 Album: ${album}` : '',
+        '',
+        listenLink ? `🍎 Listen: ${listenLink}` : '',
+        `▶️ YouTube: ${ytLink}`,
+        '',
+        track.previewUrl
+          ? '🎧 Sending the available preview...'
+          : 'ℹ️ No preview is available for this track. Use the listening links above.'
+      ].filter(Boolean).join('\n');
+
+      // Send artwork if available
+      if (track.artworkUrl100) {
         try {
-          const img = await request(t.artworkUrl100.replace('100x100', '600x600'), { as: 'buffer', timeoutMs: 15000 });
-          await ctx.sock.sendMessage(ctx.jid, { image: img, caption }, { quoted: ctx.msg });
-        } catch (_) { await ctx.reply(caption); }
+          const artworkUrl = track.artworkUrl100.replace('100x100', '600x600');
+          const artwork = await request(artworkUrl, {
+            as: 'buffer',
+            timeoutMs: 15000
+          });
+
+          await ctx.sock.sendMessage(ctx.jid, {
+            image: artwork,
+            caption
+          }, { quoted: ctx.msg });
+        } catch (error) {
+          console.error('[play] Artwork error:', error.message);
+          await ctx.reply(caption);
+        }
       } else {
         await ctx.reply(caption);
       }
 
-      if (t.previewUrl) {
+      // Send official preview if available
+      if (track.previewUrl) {
         try {
-          const audio = await request(t.previewUrl, { as: 'buffer', timeoutMs: 20000 });
-          await ctx.sock.sendMessage(ctx.jid, { audio, mimetype: 'audio/mp4', ptt: false }, { quoted: ctx.msg });
-        } catch (_) { await ctx.reply("The preview wouldn't load, but the links above work."); }
+          const preview = await request(track.previewUrl, {
+            as: 'buffer',
+            timeoutMs: 25000
+          });
+
+          if (!Buffer.isBuffer(preview) || preview.length < 1000) {
+            throw new Error('Preview was empty or invalid');
+          }
+
+          await ctx.sock.sendMessage(ctx.jid, {
+            audio: preview,
+            mimetype: 'audio/mp4',
+            ptt: false,
+            fileName: `${clean(title || 'music').replace(/[^\w\s-]/g, '')}.m4a`
+          }, { quoted: ctx.msg });
+
+        } catch (error) {
+          console.error('[play] Preview error:', error.message);
+          await ctx.reply(
+            '⚠️ The preview could not be loaded this time. The listening links above are still available.'
+          );
+        }
       }
-    },
-  },
+    }
+  }
 ];
