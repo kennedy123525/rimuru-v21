@@ -1,82 +1,204 @@
-const { downloadContentFromMessage } = require("@whiskeysockets/baileys")
-const { isPaired } = require("../../lib/auth")
-async function dlMedia(m, t) { const s=await downloadContentFromMessage(m,t); const c=[]; for await(const x of s)c.push(x); return Buffer.concat(c) }
-module.exports = {
-  name: "gcstatus",
-  async execute(sock, msg, args, sender) {
-    const jid = msg.key.remoteJid
-    if (!isPaired(sender)) return sock.sendMessage(jid, { text: "❌ Paired users only!" })
-    const ctx    = msg.message?.extendedTextMessage?.contextInfo
-    const quoted = ctx?.quotedMessage
-    const imgMsg = msg.message?.imageMessage || quoted?.imageMessage
-    const vidMsg = msg.message?.videoMessage || quoted?.videoMessage
-    const audMsg = msg.message?.audioMessage || quoted?.audioMessage
-    const caption = args.join(" ") || "📢 VECTOR MD 🤖"
-    if (!imgMsg && !vidMsg && !audMsg && !caption.trim()) {
-      return sock.sendMessage(jid, {
-        text: "📢 *gcstatus / gst / gstatus*\n\n" +
-              "• .gcstatus [text] → text status\n" +
-              "• Reply to image + .gcstatus → image status\n" +
-              "• Reply to video + .gcstatus → video status\n" +
-              "• Reply to audio + .gcstatus → audio status\n\n" +
-              "_Note: Set WhatsApp → Privacy → Status → My Contacts_"
-      })
-    }
-    await sock.sendMessage(jid, { react: { text: "⏳", key: msg.key } })
-    const errors = []
-    let success = false
-    try {
-      if (imgMsg) {
-        const buf = await dlMedia(imgMsg, "image")
-        // Try method 1: direct sendMessage
-        try {
-          await sock.sendMessage("status@broadcast", { image: buf, caption })
-          success = true
-        } catch(e1) {
-          errors.push("m1: "+e1.message.slice(0,30))
-          // Try method 2: with contextInfo
-          try {
-            await sock.sendMessage("status@broadcast", { image: buf, caption, contextInfo: { isGroupStatus: true } })
-            success = true
-          } catch(e2) { errors.push("m2: "+e2.message.slice(0,30)) }
-        }
-      } else if (vidMsg) {
-        const buf = await dlMedia(vidMsg, "video")
-        try {
-          await sock.sendMessage("status@broadcast", { video: buf, caption })
-          success = true
-        } catch(e1) {
-          try {
-            await sock.sendMessage("status@broadcast", { video: buf, caption, gifPlayback: false })
-            success = true
-          } catch(e2) { errors.push(e2.message.slice(0,40)) }
-        }
-      } else if (audMsg) {
-        const buf = await dlMedia(audMsg, "audio")
-        try { await sock.sendMessage("status@broadcast", { audio: buf, mimetype:"audio/mpeg", ptt:false }); success = true } catch(e) { errors.push(e.message.slice(0,40)) }
-      } else {
-        // Text status
-        try {
-          const msgId = "3EB0" + Math.random().toString(36).slice(2,15)
-          await sock.relayMessage("status@broadcast", {
-            groupStatusMessageV2: {
-              message: { extendedTextMessage: { text: caption, backgroundArgb: 0xFF000000, textArgb: 0xFFFFFFFF, font: 1 } }
-            }
-          }, { messageId: msgId })
-          success = true
-        } catch(e1) {
-          try { await sock.sendMessage("status@broadcast", { text: caption }); success = true } catch(e2) { errors.push(e2.message.slice(0,40)) }
-        }
+
+const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
+const { isPaired } = require('../../lib/auth');
+const { groupInfo } = require('../../lib/groupTools');
+const { numberOf } = require('../../lib/jid');
+
+const STATUS_JID = 'status@broadcast';
+
+async function downloadMedia(media, type) {
+  const stream = await downloadContentFromMessage(media, type);
+  const chunks = [];
+
+  for await (const chunk of stream) {
+    chunks.push(chunk);
+  }
+
+  return Buffer.concat(chunks);
+}
+
+function unwrapMessage(message) {
+  let current = message || {};
+
+  for (let i = 0; i < 5; i++) {
+    const next =
+      current.ephemeralMessage?.message ||
+      current.viewOnceMessage?.message ||
+      current.viewOnceMessageV2?.message ||
+      current.documentWithCaptionMessage?.message;
+
+    if (!next) break;
+    current = next;
+  }
+
+  return current;
+}
+
+function getMedia(message) {
+  const root = unwrapMessage(message);
+  const context =
+    root.extendedTextMessage?.contextInfo ||
+    root.imageMessage?.contextInfo ||
+    root.videoMessage?.contextInfo ||
+    root.audioMessage?.contextInfo;
+
+  const quoted = unwrapMessage(context?.quotedMessage);
+
+  return {
+    image: root.imageMessage || quoted.imageMessage,
+    video: root.videoMessage || quoted.videoMessage,
+    audio: root.audioMessage || quoted.audioMessage,
+  };
+}
+
+function getRecipients(meta, sock) {
+  const own = new Set(
+    [sock.user?.id, sock.user?.lid]
+      .filter(Boolean)
+      .map(numberOf)
+  );
+
+  const recipients = new Set();
+
+  for (const p of meta.participants || []) {
+    for (const candidate of [p.id, p.jid, p.lid, p.phoneNumber]) {
+      if (!candidate) continue;
+
+      let jid = String(candidate);
+
+      if (!jid.includes('@')) {
+        const digits = jid.replace(/\D/g, '');
+        if (digits.length < 7) continue;
+        jid = `${digits}@s.whatsapp.net`;
       }
-      if (success) {
-        await sock.sendMessage(jid, { react: { text: "✅", key: msg.key } })
-        await sock.sendMessage(jid, { text: "✅ *Status posted!* 📢\n\n_Note: Make sure Privacy → Status → My Contacts is set_\n_Powered by VECTOR MD_" })
-      } else {
-        throw new Error("All methods failed: " + errors.join(", "))
+
+      if (
+        (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) &&
+        !own.has(numberOf(jid))
+      ) {
+        recipients.add(jid);
       }
-    } catch(e) {
-      await sock.sendMessage(jid, { react: { text: "❌", key: msg.key } })
-      await sock.sendMessage(jid, { text: "❌ Status failed: " + e.message + "\n\n💡 Fix:\n1. Open WhatsApp Settings\n2. Privacy → Status\n3. Set to *My Contacts*\n4. Try again" })
     }
   }
+
+  return [...recipients];
 }
+
+async function react(sock, msg, emoji) {
+  try {
+    await sock.sendMessage(msg.key.remoteJid, {
+      react: { text: emoji, key: msg.key },
+    });
+  } catch {}
+}
+
+module.exports = {
+  name: 'gcstatus',
+
+  async execute(sock, msg, args, sender, runtime = {}) {
+    const jid = msg.key.remoteJid;
+    const isOwner = Boolean(runtime.isOwner);
+
+    try {
+      if (!jid || !jid.endsWith('@g.us')) {
+        return sock.sendMessage(jid, {
+          text: '❌ Use .gcstatus inside a group.',
+        });
+      }
+
+      if (!isOwner && !isPaired(sender)) {
+        return sock.sendMessage(jid, {
+          text: '❌ Paired users only!',
+        });
+      }
+
+      const info = await groupInfo(sock, jid);
+
+      if (!isOwner && !info.admins.has(numberOf(sender))) {
+        return sock.sendMessage(jid, {
+          text: '❌ Only group admins can post this status.',
+        });
+      }
+
+      const recipients = getRecipients(info.meta, sock);
+
+      if (!recipients.length) {
+        return sock.sendMessage(jid, {
+          text: '❌ I could not find the group members for the status audience.',
+        });
+      }
+
+      const media = getMedia(msg.message);
+      const caption = args.join(' ').trim();
+
+      if (!media.image && !media.video && !media.audio && !caption) {
+        return sock.sendMessage(jid, {
+          text:
+            '📢 *GCSTATUS HELP*\n\n' +
+            '• .gcstatus Your text → Text status\n' +
+            '• Reply to an image + .gcstatus → Image status\n' +
+            '• Reply to a video + .gcstatus → Video status\n' +
+            '• Reply to audio + .gcstatus → Audio status\n\n' +
+            'Status audience: members of this group.',
+        });
+      }
+
+      await react(sock, msg, '⏳');
+
+      let content;
+
+      if (media.image) {
+        const buffer = await downloadMedia(media.image, 'image');
+
+        content = {
+          image: buffer,
+          caption: caption || media.image.caption || '',
+        };
+      } else if (media.video) {
+        const buffer = await downloadMedia(media.video, 'video');
+
+        content = {
+          video: buffer,
+          caption: caption || media.video.caption || '',
+        };
+      } else if (media.audio) {
+        const buffer = await downloadMedia(media.audio, 'audio');
+
+        content = {
+          audio: buffer,
+          mimetype: media.audio.mimetype || 'audio/ogg; codecs=opus',
+          ptt: true,
+        };
+      } else {
+        content = { text: caption };
+      }
+
+      await sock.sendMessage(STATUS_JID, content, {
+        broadcast: true,
+        statusJidList: recipients,
+        backgroundColor: 0xFF000000,
+        font: 1,
+      });
+
+      await react(sock, msg, '✅');
+
+      return sock.sendMessage(jid, {
+        text:
+          '✅ *WhatsApp accepted the status request!*\n\n' +
+          `👥 Audience: ${recipients.length} group members\n` +
+          'Note: This does not confirm that everyone received or viewed it.',
+      });
+    } catch (error) {
+      console.error('[gcstatus] Error:', error);
+
+      await react(sock, msg, '❌');
+
+      return sock.sendMessage(jid, {
+        text:
+          '❌ *Status failed.*\n\n' +
+          `${String(error.message || error).slice(0, 250)}\n\n` +
+          'Check the Railway logs for the full error.',
+      });
+    }
+  },
+};
