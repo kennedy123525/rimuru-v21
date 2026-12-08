@@ -1,3 +1,4 @@
+console.log('gcstatus.js file reached');
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { numberOf } = require('../lib/jid');
 const { unwrap, getText } = require('../lib/helpers');
