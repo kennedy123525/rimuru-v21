@@ -1,4 +1,4 @@
-console.log('gcstatus.js file reached');
+
 const { downloadMediaMessage } = require('@whiskeysockets/baileys');
 const { numberOf } = require('../lib/jid');
 const { unwrap, getText } = require('../lib/helpers');
@@ -20,7 +20,7 @@ async function canUse(ctx) {
 
 module.exports = [
   {
-    name: 'gcstatus', category: 'ADMIN', menu: ['gcstatus (reply to a message)'],
+    name: 'rimustatus', category: 'ADMIN', menu: ['rimustatus (reply to a message)'],
     run: async (ctx) => {
       if (!ctx.isGroup) return ctx.reply('Groups only.');
       if (!(await canUse(ctx))) return ctx.reply('Owner or admins only.');
