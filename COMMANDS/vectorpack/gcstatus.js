@@ -20,7 +20,7 @@ async function canUse(ctx) {
 
 module.exports = [
   {
-    name: 'rimustatus', category: 'ADMIN', menu: ['rimustatus (reply to a message)'],
+    name: 'groupstatus', category: 'ADMIN', menu: ['xqz9status (reply to a message)'],
     run: async (ctx) => {
       console.log('rimustatus run() called, isOwner=' + ctx.isOwner + ' isGroup=' + ctx.isGroup);
       if (!ctx.isGroup) return ctx.reply('Groups only.');
