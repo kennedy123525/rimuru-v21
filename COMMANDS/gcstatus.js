@@ -31,7 +31,9 @@ module.exports = [
     menu: ['gcstatus (reply to a message)'],
 
     run: async (ctx) => {
-      if (!ctx.isGroup) return ctx.reply('Groups only.');
+      if (!ctx.isGroup) {
+        return ctx.reply('Groups only.');
+      }
 
       if (!(await canUse(ctx))) {
         return ctx.reply('Owner or admins only.');
@@ -41,26 +43,11 @@ module.exports = [
 
       if (!quoted) {
         return ctx.reply(
-          'Reply to the text, image or video you want posted to my status.'
+          'Reply to a text, image or video to post it as group status.'
         );
       }
 
       try {
-        const meta = await ctx.sock.groupMetadata(ctx.jid);
-
-        // Use group members as the status audience.
-        const statusJidList = [
-          ...new Set(
-            meta.participants
-              .map(p => p.id || p.phoneNumber)
-              .filter(jid => jid && jid.includes('@'))
-          )
-        ];
-
-        if (!statusJidList.length) {
-          return ctx.reply('No valid status recipients found.');
-        }
-
         const m = unwrap(quoted) || quoted;
         let content;
 
@@ -77,7 +64,7 @@ module.exports = [
             {},
             {
               logger: console,
-              reuploadRequest: ctx.sock.updateMediaMessage
+              reuploadRequest: ctx.sock.updateMediaMessage,
             }
           );
 
@@ -95,37 +82,36 @@ module.exports = [
 
           if (!text) {
             return ctx.reply(
-              "Can't post that type of message to status."
+              "Can't post that type of message as group status."
             );
           }
 
           content = { text };
         }
 
+        // Publish to the actual WhatsApp group status.
         const result = await ctx.sock.sendMessage(
-          'status@broadcast',
+          ctx.jid,
           content,
-          {
-            broadcast: true,
-            statusJidList
-          }
+          { groupStatus: true }
         );
 
         if (!result?.key?.id) {
           return ctx.reply(
-            'WhatsApp did not return a valid status message ID.'
+            'Group status was not confirmed.'
           );
         }
 
         return ctx.reply(
-          `Status send request accepted. ✅\nAudience: ${statusJidList.length} group members.\nCheck your WhatsApp Status to confirm publication.`
+          'Group Status posted successfully! ✅'
         );
 
       } catch (e) {
         console.error('[GCSTATUS ERROR]', e);
 
         return ctx.reply(
-          "Couldn't post status: " + (e.message || 'Unknown error')
+          "Couldn't post group status: " +
+          (e.message || 'Unknown error')
         );
       }
     },
