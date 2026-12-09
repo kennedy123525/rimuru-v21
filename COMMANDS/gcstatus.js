@@ -10,7 +10,7 @@ const {
 const { numberOf } = require('../lib/jid');
 const { unwrap, getText } = require('../lib/helpers');
 
-const TAG = '[GCSTATUS]';
+const tag = '[GCSTATUS]';
 
 const GROUP_STATUS_NODES = [
   {
@@ -37,7 +37,7 @@ async function canUse(ctx) {
         .includes(ctx.senderNum)
     );
   } catch (error) {
-    console.error(TAG, 'Permission check failed:', error);
+    console.error(tag, 'Permission check failed:', error);
     return false;
   }
 }
@@ -49,7 +49,7 @@ module.exports = [
     menu: ['gcstatus (reply to a message)'],
 
     run: async (ctx) => {
-      console.log(TAG, 'COMMAND EXECUTED', {
+      console.log(tag, 'COMMAND EXECUTED', {
         group: ctx.jid,
         sender: ctx.senderNum,
         isGroup: ctx.isGroup,
@@ -78,7 +78,7 @@ module.exports = [
         let mediaType = 'text';
 
         if (m.imageMessage || m.videoMessage) {
-          console.log(TAG, 'Downloading quoted media');
+          console.log(tag, 'Downloading quoted media');
 
           const quotedKey = {
             remoteJid: ctx.jid,
@@ -160,7 +160,7 @@ module.exports = [
           { userJid }
         );
 
-        console.log(TAG, 'Relaying group status with metadata', {
+        console.log(tag, 'Relaying group status with metadata', {
           group: ctx.jid,
           type: mediaType,
           messageId: generated.key.id
@@ -175,7 +175,7 @@ module.exports = [
           }
         );
 
-        console.log(TAG, 'GROUP STATUS RELAY COMPLETED', {
+        console.log(tag, 'GROUP STATUS RELAY COMPLETED', {
           group: ctx.jid,
           messageId: generated.key.id
         });
@@ -185,7 +185,7 @@ module.exports = [
         );
 
       } catch (error) {
-        console.error(TAG, 'SEND FAILED:', error);
+        console.error(tag, 'SEND FAILED:', error);
 
         return ctx.reply(
           'Group status failed: ' +
