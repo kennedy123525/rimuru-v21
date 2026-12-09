@@ -92,7 +92,7 @@ module.exports = [
         // Publish to the actual WhatsApp group status.
         const result = await ctx.sock.sendMessage(
           ctx.jid,
-          content,
+           content,
           { groupStatus: true }
         );
 
