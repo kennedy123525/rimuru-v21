@@ -1,9 +1,14 @@
 
 'use strict';
 
-const { downloadMediaMessage } = require('@whiskeysockets/baileys');
+const {
+  downloadMediaMessage
+} = require('@whiskeysockets/baileys');
+
 const { numberOf } = require('../lib/jid');
 const { unwrap, getText } = require('../lib/helpers');
+
+const TAG = '[GCSTATUS]';
 
 async function canUse(ctx) {
   if (ctx.isOwner) return true;
@@ -19,7 +24,8 @@ async function canUse(ctx) {
         .map(numberOf)
         .includes(ctx.senderNum)
     );
-  } catch {
+  } catch (error) {
+    console.error(TAG, 'Permission check failed:', error);
     return false;
   }
 }
@@ -31,6 +37,13 @@ module.exports = [
     menu: ['gcstatus (reply to a message)'],
 
     run: async (ctx) => {
+      console.log(TAG, 'COMMAND EXECUTED', {
+        group: ctx.jid,
+        sender: ctx.senderNum,
+        isGroup: ctx.isGroup,
+        isOwner: ctx.isOwner
+      });
+
       if (!ctx.isGroup) {
         return ctx.reply('Groups only.');
       }
@@ -50,21 +63,27 @@ module.exports = [
       try {
         const m = unwrap(quoted) || quoted;
         let content;
+        let mediaType = 'text';
 
         if (m.imageMessage || m.videoMessage) {
+          console.log(TAG, 'Downloading quoted media');
+
           const quotedKey = {
             remoteJid: ctx.jid,
             id: ctx.ctxInfo.stanzaId,
-            participant: ctx.ctxInfo.participant,
+            participant: ctx.ctxInfo.participant
           };
 
           const buffer = await downloadMediaMessage(
-            { key: quotedKey, message: quoted },
+            {
+              key: quotedKey,
+              message: quoted
+            },
             'buffer',
             {},
             {
               logger: console,
-              reuploadRequest: ctx.sock.updateMediaMessage,
+              reuploadRequest: ctx.sock.updateMediaMessage
             }
           );
 
@@ -72,6 +91,8 @@ module.exports = [
             m.imageMessage?.caption ||
             m.videoMessage?.caption ||
             '';
+
+          mediaType = m.imageMessage ? 'image' : 'video';
 
           content = m.imageMessage
             ? { image: buffer, caption }
@@ -89,31 +110,41 @@ module.exports = [
           content = { text };
         }
 
-        // Publish to the actual WhatsApp group status.
+        console.log(TAG, 'Sending group status', {
+          group: ctx.jid,
+          type: mediaType
+        });
+
         const result = await ctx.sock.sendMessage(
           ctx.jid,
-           content,
+          content,
           { groupStatus: true }
+        );
+
+        console.log(
+          TAG,
+          'SEND RESULT:',
+          JSON.stringify(result, null, 2)
         );
 
         if (!result?.key?.id) {
           return ctx.reply(
-            'Group status was not confirmed.'
+            'No message ID returned. Check Railway logs.'
           );
         }
 
         return ctx.reply(
-          'Group Status posted successfully! ✅'
+          'Group status send request completed. Check group Updates to confirm publication. ✅'
         );
 
-      } catch (e) {
-        console.error('[GCSTATUS ERROR]', e);
+      } catch (error) {
+        console.error(TAG, 'SEND FAILED:', error);
 
         return ctx.reply(
-          "Couldn't post group status: " +
-          (e.message || 'Unknown error')
+          "Group status failed: " +
+          (error.message || 'Unknown error')
         );
       }
-    },
-  },
+    }
+  }
 ];
