@@ -1,5 +1,6 @@
 const settings = require('../lib/settings');
 const cards = require('../lib/cards');
+const { buildCardImage } = require('../lib/cardImage');
 
 module.exports = [
   {
@@ -25,7 +26,7 @@ module.exports = [
       const card = settings.getSpawn(ctx.jid);
       if (!card) return ctx.reply('No card to claim right now.');
       settings.setSpawn(ctx.jid, null);
-      settings.addCard(ctx.senderNum, { name: card.name, series: card.series, rarity: card.rarity, image: card.image });
+      settings.addCard(ctx.senderNum, { name: card.name, series: card.series, rarity: card.rarity, image: card.image, bio: card.bio });
       return ctx.reply(`✅ ${ctx.pushName || 'You'} claimed *${card.name}* (${card.rarity})!`);
     },
   },
@@ -48,6 +49,18 @@ module.exports = [
       } catch (e) {
         return ctx.reply("Couldn't fetch a card: " + e.message);
       }
+    },
+  },
+  {
+    name: 'viewcard', category: 'GAMES', menu: ['viewcard <number>'],
+    run: async (ctx) => {
+      const mine = settings.getCards(ctx.senderNum);
+      if (!mine.length) return ctx.reply("You haven't claimed any cards yet.");
+      const n = parseInt(ctx.argText, 10);
+      if (!n || n < 1 || n > mine.length) return ctx.reply(`Give a number from 1 to ${mine.length}. Check .mycards first.`);
+      const card = mine[n - 1];
+      const png = await buildCardImage(card);
+      await ctx.sock.sendMessage(ctx.jid, { image: png, caption: `${card.name} (${card.rarity}) - ${card.series}` }, { quoted: ctx.msg });
     },
   },
 ];
