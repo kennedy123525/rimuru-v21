@@ -2,7 +2,6 @@ module.exports = [
   {
     name: 'tagall', category: 'GROUP', menu: ['tagall [message]'],
     run: async (ctx) => {
-      console.log('tagall run() called');
       if (!ctx.isGroup) return ctx.reply('Groups only.');
       try {
         const meta = await ctx.sock.groupMetadata(ctx.jid);
