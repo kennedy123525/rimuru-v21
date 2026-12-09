@@ -1,6 +1,6 @@
 module.exports = [
   {
-    name: 'tagallx', category: 'GROUP', menu: ['tagallx [message]'],
+    name: 'tagall', category: 'GROUP', menu: ['tagall [message]'],
     run: async (ctx) => {
       console.log('tagallx run() called');
       if (!ctx.isGroup) return ctx.reply('Groups only.');
