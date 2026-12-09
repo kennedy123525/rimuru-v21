@@ -2,6 +2,7 @@ module.exports = [
   {
     name: 'tag all', category: 'GROUP', menu: ['tag all [message]'],
     run: async (ctx) => {
+      console.log('tag all run() called');
       if (!ctx.isGroup) return ctx.reply('Groups only.');
       try {
         const meta = await ctx.sock.groupMetadata(ctx.jid);
