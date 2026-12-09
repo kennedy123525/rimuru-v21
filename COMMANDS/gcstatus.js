@@ -22,7 +22,6 @@ module.exports = [
   {
     name: 'gcstatus', category: 'ADMIN', menu: ['gcstatus (reply to a message)'],
     run: async (ctx) => {
-      console.log('rimustatus run() called, isOwner=' + ctx.isOwner + ' isGroup=' + ctx.isGroup);
       if (!ctx.isGroup) return ctx.reply('Groups only.');
       if (!(await canUse(ctx))) return ctx.reply('Owner or admins only.');
 
