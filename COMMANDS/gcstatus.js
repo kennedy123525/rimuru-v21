@@ -24,7 +24,7 @@ const GROUP_STATUS_NODES = [
 
 async function canUse(ctx) {
   if (ctx.isOwner) return true;
-  if (!ctx.isGroup) return false;
+  if (!ctx.isGroup) return true;
 
   try {
     const meta = await ctx.sock.groupMetadata(ctx.jid);
