@@ -2,13 +2,25 @@
 'use strict';
 
 const {
-  downloadMediaMessage
+  downloadMediaMessage,
+  generateWAMessageFromContent,
+  prepareWAMessageMedia
 } = require('@whiskeysockets/baileys');
 
 const { numberOf } = require('../lib/jid');
 const { unwrap, getText } = require('../lib/helpers');
 
 const TAG = '[GCSTATUS]';
+
+const GROUP_STATUS_NODES = [
+  {
+    tag: 'meta',
+    attrs: {
+      is_group_status: 'true',
+      origin: 'group_status'
+    }
+  }
+];
 
 async function canUse(ctx) {
   if (ctx.isOwner) return true;
@@ -18,7 +30,7 @@ async function canUse(ctx) {
     const meta = await ctx.sock.groupMetadata(ctx.jid);
 
     return meta.participants.some((p) =>
-      p.admin &&
+      (p.admin === 'admin' || p.admin === 'superadmin') &&
       [p.id, p.lid, p.phoneNumber]
         .filter(Boolean)
         .map(numberOf)
@@ -62,7 +74,7 @@ module.exports = [
 
       try {
         const m = unwrap(quoted) || quoted;
-        let content;
+        let innerMessage;
         let mediaType = 'text';
 
         if (m.imageMessage || m.videoMessage) {
@@ -94,9 +106,24 @@ module.exports = [
 
           mediaType = m.imageMessage ? 'image' : 'video';
 
-          content = m.imageMessage
-            ? { image: buffer, caption }
-            : { video: buffer, caption };
+          const prepared = await prepareWAMessageMedia(
+            m.imageMessage
+              ? { image: buffer, caption }
+              : { video: buffer, caption },
+            {
+              upload: ctx.sock.waUploadToServer
+            }
+          );
+
+          const mediaKey = m.imageMessage
+            ? 'imageMessage'
+            : 'videoMessage';
+
+          prepared[mediaKey].contextInfo = {
+            isGroupStatus: true
+          };
+
+          innerMessage = prepared;
 
         } else {
           const text = getText(m);
@@ -107,41 +134,61 @@ module.exports = [
             );
           }
 
-          content = { text };
+          innerMessage = {
+            extendedTextMessage: {
+              text,
+              contextInfo: {
+                isGroupStatus: true
+              }
+            }
+          };
         }
 
-        console.log(TAG, 'Sending group status', {
+        const userJid = ctx.sock.user?.id;
+
+        if (!userJid) {
+          throw new Error('WhatsApp user identity is unavailable.');
+        }
+
+        const generated = generateWAMessageFromContent(
+          ctx.jid,
+          {
+            groupStatusMessageV2: {
+              message: innerMessage
+            }
+          },
+          { userJid }
+        );
+
+        console.log(TAG, 'Relaying group status with metadata', {
           group: ctx.jid,
-          type: mediaType
+          type: mediaType,
+          messageId: generated.key.id
         });
 
-        const result = await ctx.sock.sendMessage(
+        await ctx.sock.relayMessage(
           ctx.jid,
-          content,
-          { groupStatus: true }
+          generated.message,
+          {
+            messageId: generated.key.id,
+            additionalNodes: GROUP_STATUS_NODES
+          }
         );
 
-        console.log(
-          TAG,
-          'SEND RESULT:',
-          JSON.stringify(result, null, 2)
-        );
-
-        if (!result?.key?.id) {
-          return ctx.reply(
-            'No message ID returned. Check Railway logs.'
-          );
-        }
+        console.log(TAG, 'GROUP STATUS RELAY COMPLETED', {
+          group: ctx.jid,
+          messageId: generated.key.id
+        });
 
         return ctx.reply(
-          'Group status send request completed. Check group Updates to confirm publication. ✅'
+          'Group status request sent. Check the group Updates section to confirm it appeared.'
         );
 
       } catch (error) {
         console.error(TAG, 'SEND FAILED:', error);
 
         return ctx.reply(
-          "Group status failed: " +
+          'Group status failed: ' +
           (error.message || 'Unknown error')
         );
       }
