@@ -20,7 +20,7 @@ module.exports = [
       economy.addMoney(ctx.senderNum, money);
       economy.addEp(ctx.senderNum, ep);
       economy.setCooldown(ctx.senderNum, 'daily');
-      return ctx.reply(`🎁 Daily reward claimed!\n+₦${money}\n+${ep} EP`);
+      return ctx.reply(`🎁 Daily reward claimed!\n+¥${money}\n+${ep} EP`);
     },
   },
   {
@@ -35,7 +35,7 @@ module.exports = [
       economy.addMoney(ctx.senderNum, money);
       economy.addEp(ctx.senderNum, ep);
       economy.setCooldown(ctx.senderNum, 'hunt');
-      return ctx.reply(`🏹 You killed a ${catch_.name}!\n+₦${money}\n+${ep} EP`);
+      return ctx.reply(`🏹 You killed a ${catch_.name}!\n+¥${money}\n+${ep} EP`);
     },
   },
   {
@@ -50,7 +50,7 @@ module.exports = [
       economy.addMoney(ctx.senderNum, money);
       economy.addEp(ctx.senderNum, ep);
       economy.setCooldown(ctx.senderNum, 'mine');
-      return ctx.reply(`⛏️ You mined ${find.name} (${find.quality})!\n+₦${money}\n+${ep} EP`);
+      return ctx.reply(`⛏️ You mined ${find.name} (${find.quality})!\n+¥${money}\n+${ep} EP`);
     },
   },
   {
@@ -65,7 +65,7 @@ module.exports = [
       economy.addMoney(ctx.senderNum, money);
       economy.addEp(ctx.senderNum, ep);
       economy.setCooldown(ctx.senderNum, 'fish');
-      return ctx.reply(`🎣 You caught a ${catch_.name}!\n+₦${money}\n+${ep} EP`);
+      return ctx.reply(`🎣 You caught a ${catch_.name}!\n+¥${money}\n+${ep} EP`);
     },
   },
   {
@@ -80,14 +80,14 @@ module.exports = [
       economy.addMoney(ctx.senderNum, money);
       economy.addEp(ctx.senderNum, ep);
       economy.setCooldown(ctx.senderNum, 'dig');
-      return ctx.reply(money > 0 ? `⛏️ You dug up ${find.name}!\n+₦${money}\n+${ep} EP` : `You dug up ${find.name}. Nothing this time.`);
+      return ctx.reply(money > 0 ? `⛏️ You dug up ${find.name}!\n+¥${money}\n+${ep} EP` : `You dug up ${find.name}. Nothing this time.`);
     },
   },
   {
     name: 'bal', category: 'ECONOMY', menu: ['bal'],
     run: (ctx) => {
       const u = economy.getUser(ctx.senderNum);
-      return ctx.reply(`💰 *Balance*\nWallet: ₦${u.money}\nBank: ₦${u.bank}\nEP: ${u.ep}\nLevel: ${u.level}`);
+      return ctx.reply(`💰 *Balance*\nWallet: ¥${u.money}\nBank: ¥${u.bank}\nEP: ${u.ep}\nLevel: ${u.level}`);
     },
   },
   {
@@ -105,13 +105,13 @@ module.exports = [
       if (!success) {
         const fine = Math.floor(Math.random() * 200) + 50;
         economy.removeMoney(ctx.senderNum, fine);
-        return ctx.reply(`🚨 You got caught! You paid a ₦${fine} fine.`);
+        return ctx.reply(`🚨 You got caught! You paid a ¥${fine} fine.`);
       }
       const pct = Math.random() * 0.3 + 0.1; // 10%–40%
       const amount = Math.floor(target.money * pct);
       economy.removeMoney(targetNum, amount);
       economy.addMoney(ctx.senderNum, amount);
-      return ctx.reply(`🥷 You robbed ₦${amount} from them!`);
+      return ctx.reply(`🥷 You robbed ¥${amount} from them!`);
     },
   },
   {
@@ -123,9 +123,9 @@ module.exports = [
       const amount = parseInt(ctx.argText, 10);
       if (!amount || amount <= 0) return ctx.reply('Usage: .donate <amount> (reply or tag the person)');
       const taken = economy.removeMoney(ctx.senderNum, amount);
-      if (taken < amount) return ctx.reply(`You only have ₦${taken}.`);
+      if (taken < amount) return ctx.reply(`You only have ¥${taken}.`);
       economy.addMoney(targetNum, taken);
-      return ctx.reply(`💸 You sent ₦${taken} to them.`);
+      return ctx.reply(`💸 You sent ¥${taken} to them.`);
     },
   },
   {
@@ -137,7 +137,7 @@ module.exports = [
       if (!amount || amount <= 0) return ctx.reply('Usage: .dep <amount> or .dep all');
       const moved = economy.deposit(ctx.senderNum, amount);
       if (!moved) return ctx.reply("You don't have that much in your wallet.");
-      return ctx.reply(`🏦 Deposited ₦${moved}. Bank: ₦${economy.getUser(ctx.senderNum).bank}`);
+      return ctx.reply(`🏦 Deposited ¥${moved}. Bank: ¥${economy.getUser(ctx.senderNum).bank}`);
     },
   },
   {
@@ -149,8 +149,8 @@ module.exports = [
         `👤 *${ctx.pushName || 'Player'}*\n\n` +
         `Level: ${u.level}\n` +
         `EP: ${u.ep} / ${nextCost} (to next level)\n` +
-        `Wallet: ₦${u.money}\n` +
-        `Bank: ₦${u.bank}\n` +
+        `Wallet: ¥${u.money}\n` +
+        `Bank: ¥${u.bank}\n` +
         `Tools: 🏹${u.tools.hunt} ⛏️${u.tools.mine} 🎣${u.tools.fish} 🪏${u.tools.dig}`;
       let pic;
       try {
@@ -183,7 +183,7 @@ module.exports = [
           `🛒 *SHOP*\n\n` +
           `Upgrade a tool with money:\n` +
           `.shop buy hunt / mine / fish / dig\n\n` +
-          `Tier 2: ₦${prices[2]}\nTier 3: ₦${prices[3]}\nTier 4: ₦${prices[4]}\nTier 5: ₦${prices[5]}\n\n` +
+          `Tier 2: ¥${prices[2]}\nTier 3: ¥${prices[3]}\nTier 4: ¥${prices[4]}\nTier 5: ¥${prices[5]}\n\n` +
           `Use .levelup to spend EP and raise your level.`
         );
       }
@@ -192,9 +192,9 @@ module.exports = [
       const res = economy.buyTool(ctx.senderNum, kind);
       if (!res.ok) {
         if (res.reason === 'maxed') return ctx.reply('That tool is already at max tier.');
-        return ctx.reply(`You need ₦${res.price} for that upgrade.`);
+        return ctx.reply(`You need ¥${res.price} for that upgrade.`);
       }
-      return ctx.reply(`🔧 Upgraded ${kind} to tier ${res.tier} for ₦${res.price}!`);
+      return ctx.reply(`🔧 Upgraded ${kind} to tier ${res.tier} for ¥${res.price}!`);
     },
   },
 ];
