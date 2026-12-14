@@ -173,7 +173,8 @@ module.exports = [
     },
   },
   {
-    name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <tool>'],
+      {
+    name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <item>'],
     run: (ctx) => {
       const arg = (ctx.argText || '').trim().toLowerCase();
       const parts = arg.split(/\s+/);
@@ -181,20 +182,32 @@ module.exports = [
         const prices = economy.TOOL_PRICES;
         return ctx.reply(
           `🛒 *SHOP*\n\n` +
-          `Upgrade a tool with money:\n` +
-          `.shop buy hunt / mine / fish / dig\n\n` +
-          `Tier 2: ¥${prices[2]}\nTier 3: ¥${prices[3]}\nTier 4: ¥${prices[4]}\nTier 5: ¥${prices[5]}\n\n` +
+          `Tools (upgrade with .shop buy hunt/mine/fish/dig):\n` +
+          `Tier 2: ¥${prices[2]} | Tier 3: ¥${prices[3]} | Tier 4: ¥${prices[4]} | Tier 5: ¥${prices[5]}\n\n` +
+          `Heist gear:\n` +
+          `.shop buy heistkit — ¥${economy.ITEM_PRICES.heistKit}\n` +
+          `.shop buy accesscard — ¥${economy.ITEM_PRICES.accessCard}\n\n` +
           `Use .levelup to spend EP and raise your level.`
         );
       }
       const kind = parts[1];
-      if (!['hunt', 'mine', 'fish', 'dig'].includes(kind)) return ctx.reply('Usage: .shop buy hunt / mine / fish / dig');
-      const res = economy.buyTool(ctx.senderNum, kind);
-      if (!res.ok) {
-        if (res.reason === 'maxed') return ctx.reply('That tool is already at max tier.');
-        return ctx.reply(`You need ¥${res.price} for that upgrade.`);
+      if (['hunt', 'mine', 'fish', 'dig'].includes(kind)) {
+        const res = economy.buyTool(ctx.senderNum, kind);
+        if (!res.ok) {
+          if (res.reason === 'maxed') return ctx.reply('That tool is already at max tier.');
+          return ctx.reply(`You need ¥${res.price} for that upgrade.`);
+        }
+        return ctx.reply(`🔧 Upgraded ${kind} to tier ${res.tier} for ¥${res.price}!`);
       }
-      return ctx.reply(`🔧 Upgraded ${kind} to tier ${res.tier} for ¥${res.price}!`);
+      if (kind === 'heistkit' || kind === 'accesscard') {
+        const key = kind === 'heistkit' ? 'heistKit' : 'accessCard';
+        const price = economy.ITEM_PRICES[key];
+        const taken = economy.removeMoney(ctx.senderNum, price);
+        if (taken < price) { economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You need ¥${price} for that.`); }
+        economy.addItem(ctx.senderNum, key);
+        return ctx.reply(`✅ Bought 1 ${kind === 'heistkit' ? 'Master Heist Kit' : 'Access Card'} for ¥${price}.`);
+      }
+      return ctx.reply('Usage: .shop buy hunt/mine/fish/dig/heistkit/accesscard');
     },
   },
 ];
