@@ -84,7 +84,7 @@ module.exports = [
     },
   },
   {
-    name: 'flip', aliases: ['coin', 'coinflip'], category: 'GAMES', menu: ['flip'],
+    name: 'flip', aliases: ['coin'], category: 'GAMES', menu: ['flip'],
     run: (ctx) => ctx.reply(`🪙 ${pick(['Heads.', 'Tails.'])}`),
   },
   {
@@ -92,7 +92,7 @@ module.exports = [
     run: (ctx) => (ctx.argText ? ctx.reply(`🎱 ${pick(BALL)}`) : ctx.reply(`Ask something. Example: ${P()}8ball will I pass`)),
   },
   {
-    name: 'slots', aliases: ['slot'], category: 'GAMES', menu: ['slots'],
+    name: 'funslots', aliases: ['funslot'], category: 'GAMES', menu: ['slots'],
     run: (ctx) => {
       const r = [pick(REEL), pick(REEL), pick(REEL)];
       const line = `🎰 ${r.join(' | ')}`;
