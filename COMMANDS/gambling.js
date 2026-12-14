@@ -2,6 +2,15 @@ const economy = require('../lib/economy');
 
 function pick(list) { return list[Math.floor(Math.random() * list.length)]; }
 
+function checkFunds(ctx, amount) {
+  const penalty = Math.ceil(amount * 1.5);
+  if (economy.totalFunds(ctx.senderNum) < penalty) {
+    ctx.reply(`¥${penalty} needed (wallet + bank combined) to place this bet.`);
+    return null;
+  }
+  return penalty;
+}
+
 module.exports = [
   {
     name: 'coinflip', aliases: ['flip'], category: 'ECONOMY', menu: ['coinflip <amount> <heads/tails>'],
@@ -12,15 +21,17 @@ module.exports = [
       const g = (guess || '').toLowerCase();
       if (!['heads', 'tails'].includes(g)) return ctx.reply('Usage: .coinflip <amount> heads/tails');
 
-      const taken = economy.removeMoney(ctx.senderNum, amount);
-      if (taken < amount) { if (taken) economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You only have ¥${taken}.`); }
+      const penalty = checkFunds(ctx, amount);
+      if (penalty === null) return;
 
       const result = pick(['heads', 'tails']);
       if (result === g) {
+        economy.removeCombined(ctx.senderNum, amount);
         economy.addMoney(ctx.senderNum, amount * 2);
         return ctx.reply(`🪙 It's *${result}*! You won ¥${amount * 2}!`);
       }
-      return ctx.reply(`🪙 It's *${result}*. You lost ¥${amount}.`);
+      economy.removeCombined(ctx.senderNum, penalty);
+      return ctx.reply(`🪙 It's *${result}*. You lost ¥${penalty}.`);
     },
   },
   {
@@ -29,8 +40,8 @@ module.exports = [
       const amount = parseInt(ctx.argText, 10);
       if (!amount || amount <= 0) return ctx.reply('Usage: .slots <amount>');
 
-      const taken = economy.removeMoney(ctx.senderNum, amount);
-      if (taken < amount) { if (taken) economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You only have ¥${taken}.`); }
+      const penalty = checkFunds(ctx, amount);
+      if (penalty === null) return;
 
       const symbols = ['🍒', '🍋', '🍇', '💎', '7️⃣'];
       const roll = [pick(symbols), pick(symbols), pick(symbols)];
@@ -44,10 +55,12 @@ module.exports = [
       }
 
       if (winnings > 0) {
+        economy.removeCombined(ctx.senderNum, amount);
         economy.addMoney(ctx.senderNum, winnings);
         return ctx.reply(`🎰 [ ${line} ]\n\nYou won ¥${winnings}!`);
       }
-      return ctx.reply(`🎰 [ ${line} ]\n\nNo match. You lost ¥${amount}.`);
+      economy.removeCombined(ctx.senderNum, penalty);
+      return ctx.reply(`🎰 [ ${line} ]\n\nNo match. You lost ¥${penalty}.`);
     },
   },
   {
@@ -56,16 +69,18 @@ module.exports = [
       const amount = parseInt(ctx.argText, 10);
       if (!amount || amount <= 0) return ctx.reply('Usage: .lottery <amount> (your ticket price)');
 
-      const taken = economy.removeMoney(ctx.senderNum, amount);
-      if (taken < amount) { if (taken) economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You only have ¥${taken}.`); }
+      const penalty = checkFunds(ctx, amount);
+      if (penalty === null) return;
 
       const win = Math.random() < 0.1; // 10% chance
       if (win) {
+        economy.removeCombined(ctx.senderNum, amount);
         const prize = amount * 8;
         economy.addMoney(ctx.senderNum, prize);
         return ctx.reply(`🎟️ *WINNER!* Your ticket hit! You won ¥${prize}!`);
       }
-      return ctx.reply(`🎟️ No luck this time. Your ¥${amount} ticket didn't win.`);
+      economy.removeCombined(ctx.senderNum, penalty);
+      return ctx.reply(`🎟️ No luck this time. Your ¥${penalty} ticket didn't win.`);
     },
   },
 ];
