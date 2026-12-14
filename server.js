@@ -24,6 +24,7 @@ process.on('uncaughtException', (e) => log.error('Uncaught exception:', e && e.m
   await memory.init();
   await settings.init();
   await extras.init();
+  await require('./lib/economy').init();
   require('./lib/cards').startCards(() => state.sock);
   await start(handleMessage);
 })().catch((e) => log.error('Failed to start:', e.message));
