@@ -172,7 +172,6 @@ module.exports = [
       return ctx.reply(`⬆️ Level up! You're now level ${newLevel}.`);
     },
   },
-  {
       {
     name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <item>'],
     run: (ctx) => {
