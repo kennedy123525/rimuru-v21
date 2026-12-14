@@ -141,7 +141,7 @@ module.exports = [
     },
   },
   {
-    name: 'myprofile', category: 'ECONOMY', menu: ['myprofile'],
+    name: 'p', category: 'ECONOMY', menu: ['p'],
     run: async (ctx) => {
       const u = economy.getUser(ctx.senderNum);
       const nextCost = economy.levelCost(u.level);
