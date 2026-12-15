@@ -78,4 +78,25 @@ module.exports = [
       await ctx.sock.sendMessage(ctx.jid, { image: png, caption: `${card.name} (${card.rarity}) - ${card.series}` }, { quoted: ctx.msg });
     },
   },
+  {
+    name: 'givecard', category: 'GAMES', menu: ['givecard <number> (reply or tag)'],
+    run: (ctx) => {
+      const targetNum = [ctx.ctxInfo?.participant, ...(ctx.mentioned || [])]
+        .filter(Boolean)
+        .map((j) => j.split('@')[0])[0];
+      if (!targetNum) return ctx.reply('Reply to or tag the person you want to give a card to.');
+      if (targetNum === ctx.senderNum) return ctx.reply("You can't give a card to yourself.");
+
+      const n = parseInt(ctx.argText, 10);
+      const mine = settings.getCards(ctx.senderNum);
+      if (!mine.length) return ctx.reply("You don't have any cards. Check .mycards.");
+      if (!n || n < 1 || n > mine.length) return ctx.reply(`Give a number from 1 to ${mine.length}. Check .mycards first.\nUsage: .givecard <number> (reply or tag)`);
+
+      const card = settings.removeCardAt(ctx.senderNum, n - 1);
+      if (!card) return ctx.reply("Couldn't find that card. Check .mycards and try again.");
+      settings.addCard(targetNum, card);
+
+      return ctx.reply(`🎁 You gave *${card.name}* (${card.rarity}) to them!`);
+    },
+  },
 ];
