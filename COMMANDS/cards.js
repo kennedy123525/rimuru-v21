@@ -35,8 +35,23 @@ module.exports = [
     run: (ctx) => {
       const mine = settings.getCards(ctx.senderNum);
       if (!mine.length) return ctx.reply("You haven't claimed any cards yet.");
-      const lines = mine.slice(-30).map((c, i) => `${i + 1}. ${c.name} (${c.rarity}) - ${c.series}`);
-      return ctx.reply(`🃏 *Your cards (${mine.length})*\n\n${lines.join('\n')}`);
+
+      const bySeries = {};
+      for (const c of mine) {
+        bySeries[c.series] = bySeries[c.series] || [];
+        bySeries[c.series].push(c);
+      }
+
+      let n = 0;
+      const blocks = Object.entries(bySeries).map(([series, cards]) => {
+        const lines = cards.map((c) => {
+          n += 1;
+          return `┣━━ 🃏 ${n}. ${c.name}\n┃   ┣━ Rarity: ${c.rarity}`;
+        });
+        return `╭━━━❮ 🃏 ${series.toUpperCase()} ❯━━━╮\n┃\n┃ 🃏 Cards: ${cards.length}\n┃\n${lines.join('\n')}\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
+      });
+
+      return ctx.reply(`Your cards (${mine.length} total)\n\n${blocks.join('\n\n')}`);
     },
   },
   {
