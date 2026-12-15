@@ -141,6 +141,18 @@ module.exports = [
     },
   },
   {
+    name: 'withdraw', aliases: ['wd'], category: 'ECONOMY', menu: ['withdraw <amount>'],
+    run: (ctx) => {
+      const arg = (ctx.argText || '').trim().toLowerCase();
+      const u = economy.getUser(ctx.senderNum);
+      const amount = arg === 'all' ? u.bank : parseInt(arg, 10);
+      if (!amount || amount <= 0) return ctx.reply('Usage: .withdraw <amount> or .withdraw all');
+      const moved = economy.withdraw(ctx.senderNum, amount);
+      if (!moved) return ctx.reply("You don't have that much in your bank.");
+      return ctx.reply(`💵 Withdrew ¥${moved}. Wallet: ¥${economy.getUser(ctx.senderNum).money}`);
+    },
+  },
+  {
     name: 'p', category: 'ECONOMY', menu: ['p'],
     run: async (ctx) => {
       const u = economy.getUser(ctx.senderNum);
