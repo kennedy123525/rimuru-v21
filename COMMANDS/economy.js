@@ -237,17 +237,54 @@ module.exports = [
         return ctx.reply(`⚔️ Equipped ${kind === 'sword' ? 'a Sword' : 'a Magic Staff'} for ¥${price}!`);
       }
       if (kind === 'healpotion' || kind === 'manapotion') {
-        const priceKey = kind === 'healpotion' ? 'healPotion' : 'manaPotion';
-        const price = economy.ITEM_PRICES[priceKey];
-        const m = guild.getMember(ctx.senderNum);
-        if (!m) return ctx.reply('Join a guild first with .guild <1-5>.');
+        const key = kind === 'healpotion' ? 'healPotion' : 'manaPotion';
+        const price = economy.ITEM_PRICES[key];
         const taken = economy.removeMoney(ctx.senderNum, price);
         if (taken < price) { economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You need ¥${price} for that.`); }
-        if (kind === 'healpotion') { guild.heal(ctx.senderNum, 40); return ctx.reply(`❤️ Healed 40 HP for ¥${price}! (${guild.getMember(ctx.senderNum).hp}/${m.maxHp} HP)`); }
-        guild.restoreMana(ctx.senderNum, 30);
-        return ctx.reply(`🔵 Restored 30 mana for ¥${price}! (${guild.getMember(ctx.senderNum).mana}/${m.maxMana} mana)`);
+        economy.addItem(ctx.senderNum, key);
+        return ctx.reply(`✅ Bought 1 ${kind === 'healpotion' ? 'Healing Potion' : 'Mana Potion'} for ¥${price}. Check .inv, use with .useheal/.usemana.`);
       }
       return ctx.reply('Usage: .shop buy hunt/mine/fish/dig/heistkit/accesscard/sword/staff/healpotion/manapotion');
+    },
+  },
+  {
+    name: 'inv', aliases: ['inventory'], category: 'ECONOMY', menu: ['inv'],
+    run: (ctx) => {
+      const u = economy.getUser(ctx.senderNum);
+      const m = guild.getMember(ctx.senderNum);
+      const matLines = Object.entries(u.materials).filter(([, n]) => n > 0).map(([k, n]) => `${k}: ${n}`);
+      return ctx.reply(
+        `🎒 *Inventory*\n\n` +
+        `Heist Kits: ${u.items.heistKit || 0}\n` +
+        `Access Cards: ${u.items.accessCard || 0}\n` +
+        `Healing Potions: ${u.items.healPotion || 0}\n` +
+        `Mana Potions: ${u.items.manaPotion || 0}\n\n` +
+        `Weapon: ${m?.gear?.weapon || 'none'}\n` +
+        `Magic: ${m?.gear?.magic || 'none'}\n\n` +
+        `Materials:\n${matLines.length ? matLines.join('\n') : 'none yet'}`
+      );
+    },
+  },
+  {
+    name: 'useheal', category: 'ECONOMY', menu: ['useheal'],
+    run: (ctx) => {
+      const m = guild.getMember(ctx.senderNum);
+      if (!m) return ctx.reply('Join a guild first with .guild <1-5>.');
+      if (m.hp >= m.maxHp) return ctx.reply("You're already at full HP.");
+      if (!economy.useItem(ctx.senderNum, 'healPotion', 1)) return ctx.reply('No healing potions. Buy one in .shop.');
+      guild.heal(ctx.senderNum, 40);
+      return ctx.reply(`❤️ Used a Healing Potion. HP: ${guild.getMember(ctx.senderNum).hp}/${m.maxHp}`);
+    },
+  },
+  {
+    name: 'usemana', category: 'ECONOMY', menu: ['usemana'],
+    run: (ctx) => {
+      const m = guild.getMember(ctx.senderNum);
+      if (!m) return ctx.reply('Join a guild first with .guild <1-5>.');
+      if (m.mana >= m.maxMana) return ctx.reply("You're already at full mana.");
+      if (!economy.useItem(ctx.senderNum, 'manaPotion', 1)) return ctx.reply('No mana potions. Buy one in .shop.');
+      guild.restoreMana(ctx.senderNum, 30);
+      return ctx.reply(`🔵 Used a Mana Potion. Mana: ${guild.getMember(ctx.senderNum).mana}/${m.maxMana}`);
     },
   },
 ];
