@@ -1,5 +1,6 @@
 const economy = require('../lib/economy');
 const items = require('../lib/economyItems');
+const guild = require('../lib/guild');
 const { numberOf } = require('../lib/jid');
 
 function toolBonus(tier) { return 1 + (tier - 1) * 0.2; }
@@ -184,20 +185,26 @@ module.exports = [
       return ctx.reply(`⬆️ Level up! You're now level ${newLevel}.`);
     },
   },
-      {
+        {
     name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <item>'],
     run: (ctx) => {
       const arg = (ctx.argText || '').trim().toLowerCase();
       const parts = arg.split(/\s+/);
       if (parts[0] !== 'buy') {
         const prices = economy.TOOL_PRICES;
+        const items = economy.ITEM_PRICES;
         return ctx.reply(
           `🛒 *SHOP*\n\n` +
           `Tools (upgrade with .shop buy hunt/mine/fish/dig):\n` +
           `Tier 2: ¥${prices[2]} | Tier 3: ¥${prices[3]} | Tier 4: ¥${prices[4]} | Tier 5: ¥${prices[5]}\n\n` +
           `Heist gear:\n` +
-          `.shop buy heistkit — ¥${economy.ITEM_PRICES.heistKit}\n` +
-          `.shop buy accesscard — ¥${economy.ITEM_PRICES.accessCard}\n\n` +
+          `.shop buy heistkit — ¥${items.heistKit}\n` +
+          `.shop buy accesscard — ¥${items.accessCard}\n\n` +
+          `Quest gear:\n` +
+          `.shop buy sword — ¥${items.sword}\n` +
+          `.shop buy staff — ¥${items.magicStaff}\n` +
+          `.shop buy healpotion — ¥${items.healPotion} (restores HP)\n` +
+          `.shop buy manapotion — ¥${items.manaPotion} (restores mana)\n\n` +
           `Use .levelup to spend EP and raise your level.`
         );
       }
@@ -218,7 +225,29 @@ module.exports = [
         economy.addItem(ctx.senderNum, key);
         return ctx.reply(`✅ Bought 1 ${kind === 'heistkit' ? 'Master Heist Kit' : 'Access Card'} for ¥${price}.`);
       }
-      return ctx.reply('Usage: .shop buy hunt/mine/fish/dig/heistkit/accesscard');
+      if (kind === 'sword' || kind === 'staff') {
+        const slot = kind === 'sword' ? 'weapon' : 'magic';
+        const priceKey = kind === 'sword' ? 'sword' : 'magicStaff';
+        const price = economy.ITEM_PRICES[priceKey];
+        const m = guild.getMember(ctx.senderNum);
+        if (!m) return ctx.reply('Join a guild first with .guild <1-5>.');
+        const taken = economy.removeMoney(ctx.senderNum, price);
+        if (taken < price) { economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You need ¥${price} for that.`); }
+        guild.setGear(ctx.senderNum, slot, kind === 'sword' ? 'Sword' : 'Magic Staff');
+        return ctx.reply(`⚔️ Equipped ${kind === 'sword' ? 'a Sword' : 'a Magic Staff'} for ¥${price}!`);
+      }
+      if (kind === 'healpotion' || kind === 'manapotion') {
+        const priceKey = kind === 'healpotion' ? 'healPotion' : 'manaPotion';
+        const price = economy.ITEM_PRICES[priceKey];
+        const m = guild.getMember(ctx.senderNum);
+        if (!m) return ctx.reply('Join a guild first with .guild <1-5>.');
+        const taken = economy.removeMoney(ctx.senderNum, price);
+        if (taken < price) { economy.addMoney(ctx.senderNum, taken); return ctx.reply(`You need ¥${price} for that.`); }
+        if (kind === 'healpotion') { guild.heal(ctx.senderNum, 40); return ctx.reply(`❤️ Healed 40 HP for ¥${price}! (${guild.getMember(ctx.senderNum).hp}/${m.maxHp} HP)`); }
+        guild.restoreMana(ctx.senderNum, 30);
+        return ctx.reply(`🔵 Restored 30 mana for ¥${price}! (${guild.getMember(ctx.senderNum).mana}/${m.maxMana} mana)`);
+      }
+      return ctx.reply('Usage: .shop buy hunt/mine/fish/dig/heistkit/accesscard/sword/staff/healpotion/manapotion');
     },
   },
 ];
