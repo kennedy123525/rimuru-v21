@@ -1,5 +1,5 @@
 module.exports = {
-  name: "join",
+  name: "enter",
   async execute(sock, msg, args, sender) {
     const jid = msg.key.remoteJid
     const config = require("../../lib/vconfig")
