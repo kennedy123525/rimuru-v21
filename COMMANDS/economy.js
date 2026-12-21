@@ -287,4 +287,28 @@ module.exports = [
       return ctx.reply(`🔵 Used a Mana Potion. Mana: ${guild.getMember(ctx.senderNum).mana}/${m.maxMana}`);
     },
   },
+  {
+    name: 'give', category: 'ECONOMY', menu: ['give healpotion/manapotion <amount> (reply or tag)'],
+    run: (ctx) => {
+      const targetNum = [ctx.ctxInfo?.participant, ...(ctx.mentioned || [])]
+        .filter(Boolean)
+        .map((j) => j.split('@')[0])[0];
+      if (!targetNum) return ctx.reply('Reply to or tag the person you want to give an item to.\nUsage: .give healpotion/manapotion <amount>');
+      if (targetNum === ctx.senderNum) return ctx.reply("You can't give to yourself.");
+
+      const parts = ctx.argText.trim().split(/\s+/);
+      const kind = (parts[0] || '').toLowerCase();
+      const amount = parseInt(parts[1], 10) || 1;
+
+      const map = { healpotion: 'healPotion', manapotion: 'manaPotion' };
+      const key = map[kind];
+      if (!key) return ctx.reply('Usage: .give healpotion/manapotion <amount> (reply or tag)');
+
+      if (!economy.useItem(ctx.senderNum, key, amount)) {
+        return ctx.reply(`You don't have ${amount} of that. Check .inv.`);
+      }
+      economy.addItem(targetNum, key, amount);
+      return ctx.reply(`🎁 You gave ${amount} ${kind === 'healpotion' ? 'Healing Potion(s)' : 'Mana Potion(s)'}!`);
+    },
+  },
 ];
