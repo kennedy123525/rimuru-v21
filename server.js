@@ -20,12 +20,15 @@ process.on('unhandledRejection', (e) => log.error('Unhandled rejection:', e && e
 process.on('uncaughtException', (e) => log.error('Uncaught exception:', e && e.message ? e.message : e));
 
 (async () => {
-  await db.init();        // no-op unless DATABASE_URL is set
-  await memory.init();
-  await settings.init();
-  await extras.init();
-  await require('./lib/economy').init();
-  await require('./lib/guild').init();
+  const safe = async (label, fn) => {
+    try { await fn(); } catch (e) { log.error(`${label} init failed:`, e.message); }
+  };
+  await safe('db', () => db.init());
+  await safe('memory', () => memory.init());
+  await safe('settings', () => settings.init());
+  await safe('extras', () => extras.init());
+  await safe('economy', () => require('./lib/economy').init());
+  await safe('guild', () => require('./lib/guild').init());
   require('./lib/cards').startCards(() => state.sock);
   require('./lib/quest').startQuests(() => state.sock, require('./lib/settings').questChats, require('./lib/quest-runner').onSpawnStart);
   await start(handleMessage);
