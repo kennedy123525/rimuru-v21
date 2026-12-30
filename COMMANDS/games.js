@@ -219,7 +219,7 @@ module.exports = [
     },
   },
   {
-    name: 'top', aliases: ['leaderboard', 'gamescore'], category: 'GAMES', menu: ['top'],
+    name: 'tap', aliases: ['leader', 'gamescore'], category: 'GAMES', menu: ['tap'],
     run: (ctx) => {
       const t = extras.topWins(10);
       if (!t.length) return ctx.reply('Nobody has won anything yet.');
