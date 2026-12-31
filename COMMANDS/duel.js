@@ -35,6 +35,7 @@ function hit(ctx, magic) {
     ? 25 + Math.floor(Math.random() * 16)
     : 10 + Math.floor(Math.random() * 11);
   if (magic ? m.gear.magic : m.gear.weapon) dmg += 5;
+  if (magic) dmg += guild.magicBonus(me);
 
   f.hp[foe] = Math.max(0, f.hp[foe] - dmg);
   const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)} deals ${dmg} damage!`;
