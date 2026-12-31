@@ -10,11 +10,25 @@ function move(kind) {
     if (kind === 'flee') return ctx.reply('🏃 You fled the battle.');
 
     const m = guild.getMember(ctx.senderNum);
-    let text = `${kind === 'magic' ? '✨' : '⚔️'} You hit for ${res.dmg} damage! Monster HP: ${res.monsterHp}/${res.maxHp}`;
+    const hit = ctx.spellName ? `✨ You cast *${ctx.spellName}* for` : `${kind === 'magic' ? '✨' : '⚔️'} You hit for`;
+    let text = `${hit} ${res.dmg} damage! Monster HP: ${res.monsterHp}/${res.maxHp}`;
     if (res.taken > 0) text += `\nIt hit you back for ${res.taken}. Your HP: ${m.hp}/${m.maxHp}`;
     if (res.died) text += '\n☠️ You went down!';
     return ctx.reply(text);
   };
+}
+
+function castMagic(ctx) {
+  const words = (ctx.argText || '').trim().toLowerCase();
+  if (words) {
+    const element = words.split(/\s+/)[0];
+    if (!guild.SPELLS[element]) return ctx.reply('Try .magic fire ball or .magic water jet. See .shop learn.');
+    if (!guild.hasSpell(ctx.senderNum, element)) return ctx.reply(`Learn it first: .shop learn ${element}`);
+    ctx.spellName = words.replace(/\b\w/g, (c) => c.toUpperCase());
+  }
+  if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
+  const duel = require('./0duel').find((c) => c.name === 'blast');
+  return duel.run(ctx);
 }
 
 module.exports = [
@@ -38,7 +52,7 @@ module.exports = [
     },
   },
   { name: 'attack', category: 'GUILD', menu: ['attack'], run: move('attack') },
-  { name: 'magic', category: 'GUILD', menu: ['magic'], run: move('magic') },
+  { name: 'magic', category: 'GUILD', menu: ['magic <spell>'], run: castMagic },
   { name: 'defend', category: 'GUILD', menu: ['defend'], run: move('defend') },
   { name: 'flee', category: 'GUILD', menu: ['flee'], run: move('flee') },
 ];
