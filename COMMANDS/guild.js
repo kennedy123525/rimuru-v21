@@ -15,8 +15,10 @@ module.exports = [
             .join('\n');
           return ctx.reply(`You're not in a guild yet.\n\n${list}\n\nJoin with .guild <number>`);
         }
+        const s = guild.getStats(ctx.senderNum);
+        const level = economy.getUser(ctx.senderNum).level;
         return ctx.reply(
-          `🏰 Guild ${m.guildId}\nHP: ${m.hp}/${m.maxHp}\nMana: ${m.mana}/${m.maxMana}\nWeapon: ${m.gear.weapon || 'none'}\nMagic: ${m.gear.magic || 'none'}`
+          `🏰 Guild ${m.guildId}\nLevel: ${level}\n✅ Quests completed: ${s.questsDone}\n❌ Quests failed: ${s.questsFailed}`
         );
       }
 
