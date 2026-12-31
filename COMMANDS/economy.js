@@ -215,6 +215,23 @@ module.exports = [
         guild.learnSpell(ctx.senderNum, name);
         return ctx.reply(`📖 You learned ${name} magic!`);
       }
+if (parts[0] === 'upgrade') {
+  const kind = parts[1];
+  if (kind !== 'sword' && kind !== 'magic') return ctx.reply('Use .shop upgrade sword or .shop upgrade magic');
+  if (kind === 'sword' && !guild.getMember(ctx.senderNum)?.gear.weapon) return ctx.reply('Buy a sword first.');
+  if (kind === 'magic' && !guild.magicBonus(ctx.senderNum)) return ctx.reply('Learn a spell first.');
+  const level = guild.upgradeLevel(ctx.senderNum, kind);
+  if (level >= 5) return ctx.reply('Already at max level.');
+  const price = (level + 1) * 3000;
+  const taken = economy.removeMoney(ctx.senderNum, price);
+  if (taken < price) {
+    economy.addMoney(ctx.senderNum, taken);
+    return ctx.reply(`You need ¥${price} for that.`);
+  }
+  const now = guild.upgrade(ctx.senderNum, kind);
+  const gained = kind === 'magic' ? `\n📖 New spell: ${guild.UPGRADE_SPELLS[now - 1]}!` : '';
+  return ctx.reply(`⬆️ ${kind} upgraded to level ${now}! +${now * 20} damage.${gained}`);
+}
       if (parts[0] !== 'buy') {
         const prices = economy.TOOL_PRICES;
         const items = economy.ITEM_PRICES;
@@ -231,6 +248,7 @@ module.exports = [
           `.shop buy healpotion — ¥${items.healPotion} (restores HP)\n` +
           `.shop buy manapotion — ¥${items.manaPotion} (restores mana)\n\n` +
           `Magic:\n${spellList}\n\n` +
+          `Upgrades: .shop upgrade sword/magic (¥3000 × next level)\n\n` +
           `Use .levelup to spend EP and raise your level.`
         );
       }
