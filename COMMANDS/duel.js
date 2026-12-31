@@ -36,9 +36,11 @@ function hit(ctx, magic) {
     : 10 + Math.floor(Math.random() * 11);
   if (magic ? m.gear.magic : m.gear.weapon) dmg += 5;
   if (magic) dmg += guild.magicBonus(me);
+  dmg += guild.upgradeLevel(me, magic ? 'magic' : 'sword') * 20;
 
   f.hp[foe] = Math.max(0, f.hp[foe] - dmg);
-  const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)} deals ${dmg} damage!`;
+  const spell = guild.UPGRADE_SPELLS[guild.upgradeLevel(me, 'magic') - 1];
+  const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)}${magic && spell ? ` casts ${spell} and` : ''} deals ${dmg} damage!`;
   if (f.hp[foe] === 0) return finish(ctx, f, me, foe, text);
 
   f.turn = foe;
