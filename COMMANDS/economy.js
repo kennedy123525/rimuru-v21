@@ -1,6 +1,7 @@
 const economy = require('../lib/economy');
 const items = require('../lib/economyItems');
 const guild = require('../lib/guild');
+const settings = require('../lib/settings');
 const { numberOf } = require('../lib/jid');
 
 function toolBonus(tier) { return 1 + (tier - 1) * 0.2; }
@@ -152,16 +153,24 @@ module.exports = [
       if (!moved) return ctx.reply("You don't have that much in your bank.");
       return ctx.reply(`💵 Withdrew ¥${moved}. Wallet: ¥${economy.getUser(ctx.senderNum).money}`);
     },
-  },
+  }, 
   {
     name: 'p', category: 'ECONOMY', menu: ['p'],
     run: async (ctx) => {
       const u = economy.getUser(ctx.senderNum);
       const nextCost = economy.levelCost(u.level);
+      const m = guild.getMember(ctx.senderNum);
+      const s = guild.getStats(ctx.senderNum);
+      const cards = settings.getCards(ctx.senderNum).length;
       const caption =
         `👤 *${ctx.pushName || 'Player'}*\n\n` +
         `Level: ${u.level}\n` +
         `EP: ${u.ep} / ${nextCost} (to next level)\n` +
+        `❤️ HP: ${m ? `${m.hp}/${m.maxHp}` : 'join a guild'}\n` +
+        `🔵 Mana: ${m ? `${m.mana}/${m.maxMana}` : 'join a guild'}\n` +
+        `🃏 Cards: ${cards}\n` +
+        `✅ Quests completed: ${s.questsDone}\n` +
+        `⚔️ Duels: ${s.wins} wins, ${s.losses} losses\n` +
         `Wallet: ¥${u.money}\n` +
         `Bank: ¥${u.bank}\n` +
         `Tools: 🏹${u.tools.hunt} ⛏️${u.tools.mine} 🎣${u.tools.fish} 🪏${u.tools.dig}`;
