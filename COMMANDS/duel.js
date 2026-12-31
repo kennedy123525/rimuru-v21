@@ -64,7 +64,7 @@ module.exports = [
       }
       const f = {
         jids: { [me]: ctx.sender, [foe]: jid },
-        hp: { [me]: 100, [foe]: 100 },
+        hp: { [me]: guild.getMember(me).maxHp, [foe]: guild.getMember(foe).maxHp },
         challenger: me, target: foe, turn: me, started: false,
       };
       duels.set(ctx.jid, f);
