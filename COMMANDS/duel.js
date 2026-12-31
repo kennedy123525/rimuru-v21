@@ -39,7 +39,7 @@ function hit(ctx, magic) {
   dmg += guild.upgradeLevel(me, magic ? 'magic' : 'sword') * 20;
 
   f.hp[foe] = Math.max(0, f.hp[foe] - dmg);
-  const spell = guild.UPGRADE_SPELLS[guild.upgradeLevel(me, 'magic') - 1];
+  const spell = ctx.spellName || guild.UPGRADE_SPELLS[guild.upgradeLevel(me, 'magic') - 1];
   const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)}${magic && spell ? ` casts ${spell} and` : ''} deals ${dmg} damage!`;
   if (f.hp[foe] === 0) return finish(ctx, f, me, foe, text);
 
