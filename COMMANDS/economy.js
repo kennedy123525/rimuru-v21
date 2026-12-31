@@ -153,7 +153,7 @@ module.exports = [
       if (!moved) return ctx.reply("You don't have that much in your bank.");
       return ctx.reply(`💵 Withdrew ¥${moved}. Wallet: ¥${economy.getUser(ctx.senderNum).money}`);
     },
-  }, 
+  },
   {
     name: 'p', category: 'ECONOMY', menu: ['p'],
     run: async (ctx) => {
@@ -168,6 +168,7 @@ module.exports = [
         `EP: ${u.ep} / ${nextCost} (to next level)\n` +
         `❤️ HP: ${m ? `${m.hp}/${m.maxHp}` : 'join a guild'}\n` +
         `🔵 Mana: ${m ? `${m.mana}/${m.maxMana}` : 'join a guild'}\n` +
+        `📖 Magic: ${(s.spells || []).join(', ') || 'none'}\n` +
         `🃏 Cards: ${cards}\n` +
         `✅ Quests completed: ${s.questsDone}\n` +
         `⚔️ Duels: ${s.wins} wins, ${s.losses} losses\n` +
@@ -194,11 +195,26 @@ module.exports = [
       return ctx.reply(`⬆️ Level up! You're now level ${newLevel}.`);
     },
   },
-        {
-    name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <item>'],
+  {
+    name: 'shop', category: 'ECONOMY', menu: ['shop', 'shop buy <item>', 'shop learn <magic>'],
     run: (ctx) => {
       const arg = (ctx.argText || '').trim().toLowerCase();
       const parts = arg.split(/\s+/);
+      const spellList = Object.entries(guild.SPELLS)
+        .map(([n, s]) => `.shop learn ${n}: ¥${s.price} (+${s.bonus} damage)`).join('\n');
+      if (parts[0] === 'learn') {
+        const name = parts[1];
+        const spell = guild.SPELLS[name];
+        if (!spell) return ctx.reply(`📖 *MAGIC*\n\n${spellList}`);
+        if (guild.hasSpell(ctx.senderNum, name)) return ctx.reply('You already know that spell.');
+        const taken = economy.removeMoney(ctx.senderNum, spell.price);
+        if (taken < spell.price) {
+          economy.addMoney(ctx.senderNum, taken);
+          return ctx.reply(`You need ¥${spell.price} for that.`);
+        }
+        guild.learnSpell(ctx.senderNum, name);
+        return ctx.reply(`📖 You learned ${name} magic!`);
+      }
       if (parts[0] !== 'buy') {
         const prices = economy.TOOL_PRICES;
         const items = economy.ITEM_PRICES;
@@ -214,6 +230,7 @@ module.exports = [
           `.shop buy staff — ¥${items.magicStaff}\n` +
           `.shop buy healpotion — ¥${items.healPotion} (restores HP)\n` +
           `.shop buy manapotion — ¥${items.manaPotion} (restores mana)\n\n` +
+          `Magic:\n${spellList}\n\n` +
           `Use .levelup to spend EP and raise your level.`
         );
       }
@@ -299,15 +316,13 @@ module.exports = [
   {
     name: 'give', category: 'ECONOMY', menu: ['give healpotion/manapotion <amount> (reply or tag)'],
     run: (ctx) => {
-      const targetNum = [ctx.ctxInfo?.participant, ...(ctx.mentioned || [])]
-        .filter(Boolean)
-        .map((j) => j.split('@')[0])[0];
+      const targetNum = targetOf(ctx);
       if (!targetNum) return ctx.reply('Reply to or tag the person you want to give an item to.\nUsage: .give healpotion/manapotion <amount>');
       if (targetNum === ctx.senderNum) return ctx.reply("You can't give to yourself.");
 
       const parts = ctx.argText.trim().split(/\s+/);
       const kind = (parts[0] || '').toLowerCase();
-      const amount = parseInt(parts[1], 10) || 1;
+      const amount = parseInt(parts.find((x) => /^\d+$/.test(x)), 10) || 1;
 
       const map = { healpotion: 'healPotion', manapotion: 'manaPotion' };
       const key = map[kind];
