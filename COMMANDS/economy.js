@@ -1,3 +1,4 @@
+const spells = require('../lib/spells');
 const economy = require('../lib/economy');
 const items = require('../lib/economyItems');
 const guild = require('../lib/guild');
@@ -229,7 +230,7 @@ if (parts[0] === 'upgrade') {
     return ctx.reply(`You need ¥${price} for that.`);
   }
   const now = guild.upgrade(ctx.senderNum, kind);
-  const gained = kind === 'magic' ? `\n📖 New spell: ${guild.UPGRADE_SPELLS[now - 1]}!` : '';
+  const gained = kind === 'magic' ? '\n📖 New moves unlocked! Check .move' : '';
   return ctx.reply(`⬆️ ${kind} upgraded to level ${now}! +${now * 20} damage.${gained}`);
 }
       if (parts[0] !== 'buy') {
