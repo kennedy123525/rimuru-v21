@@ -1,7 +1,7 @@
-const spells = require('../lib/spells');
 const quest = require('../lib/quest');
 const settings = require('../lib/settings');
 const guild = require('../lib/guild');
+const spells = require('../lib/spells');
 
 function move(kind) {
   return (ctx) => {
@@ -18,6 +18,7 @@ function move(kind) {
     return ctx.reply(text);
   };
 }
+
 function castMagic(ctx) {
   const words = (ctx.argText || '').trim().toLowerCase();
   const spell = spells.pick(ctx.senderNum, words);
@@ -25,10 +26,6 @@ function castMagic(ctx) {
   ctx.spellName = spell?.name;
   if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
   return require('./0duel').find((c) => c.name === 'blast').run(ctx);
-}
-  if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
-  const duel = require('./0duel').find((c) => c.name === 'blast');
-  return duel.run(ctx);
 }
 
 module.exports = [
