@@ -1,3 +1,4 @@
+const spells = require('../lib/spells');
 const guild = require('../lib/guild');
 const { numberOf } = require('../lib/jid');
 
@@ -35,11 +36,11 @@ function hit(ctx, magic) {
     ? 25 + Math.floor(Math.random() * 16)
     : 10 + Math.floor(Math.random() * 11);
   if (magic ? m.gear.magic : m.gear.weapon) dmg += 5;
-  if (magic) dmg += guild.magicBonus(me);
-  dmg += guild.upgradeLevel(me, magic ? 'magic' : 'sword') * 20;
+  const cast = magic ? spells.pick(me, ctx.spellName || '') : null;
+dmg += magic ? spells.power(cast) : guild.upgradeLevel(me, 'sword') * 20;
 
   f.hp[foe] = Math.max(0, f.hp[foe] - dmg);
-  const spell = ctx.spellName || guild.UPGRADE_SPELLS[guild.upgradeLevel(me, 'magic') - 1];
+  const spell = cast?.name;
   const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)}${magic && spell ? ` casts ${spell} and` : ''} deals ${dmg} damage!`;
   if (f.hp[foe] === 0) return finish(ctx, f, me, foe, text);
 
