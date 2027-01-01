@@ -1,3 +1,5 @@
+const { createStore } = require('../lib/jsonStore');
+const store = createStore('dungeon', { chats: [] });
 const guild = require('../lib/guild');
 const economy = require('../lib/economy');
 const settings = require('../lib/settings');
@@ -101,6 +103,18 @@ function fight(ctx, magic) {
 
 const commands = [
   {
+    name: 'dungeon', category: 'GAMES', menu: ['dungeon on', 'dungeon off'],
+    run: (ctx) => {
+      if (!ctx.isGroup || !ctx.isOwner) return ctx.reply('Owner only, in a group.');
+      const arg = (ctx.argText || '').trim().toLowerCase();
+      if (arg !== 'on' && arg !== 'off') return ctx.reply('Use .dungeon on or .dungeon off');
+      store.data.chats = store.data.chats.filter((c) => c !== ctx.jid);
+      if (arg === 'on') store.data.chats.push(ctx.jid);
+      store.save();
+      return ctx.reply(`Dungeons are ${arg} in this group.`);
+    },
+  },
+  {
     name: 'enter', category: 'GAMES', menu: ['enter'],
     run: (ctx) => {
       const run = runs.get(ctx.jid);
@@ -124,6 +138,7 @@ const commands = [
 ];
 
 commands.start = (getSock) => {
+  store.load().catch(() => {});
   setInterval(() => {
     const now = new Date();
     if (!HOURS_UTC.includes(now.getUTCHours()) || now.getUTCMinutes() !== 0) return;
@@ -131,7 +146,7 @@ commands.start = (getSock) => {
     if (key === lastKey) return;
     lastKey = key;
     const sock = getSock();
-    if (sock) settings.questChats().forEach((chat) => open(sock, chat));
+    if (sock) store.data.chats.forEach((chat) => open(sock, chat));
   }, 30 * 1000);
 };
 
