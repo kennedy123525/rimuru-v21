@@ -1,3 +1,4 @@
+const spells = require('../lib/spells');
 const quest = require('../lib/quest');
 const settings = require('../lib/settings');
 const guild = require('../lib/guild');
@@ -17,15 +18,14 @@ function move(kind) {
     return ctx.reply(text);
   };
 }
-
 function castMagic(ctx) {
   const words = (ctx.argText || '').trim().toLowerCase();
-  if (words) {
-    const element = words.split(/\s+/)[0];
-    if (!guild.SPELLS[element]) return ctx.reply('Try .magic fire ball or .magic water jet. See .shop learn.');
-    if (!guild.hasSpell(ctx.senderNum, element)) return ctx.reply(`Learn it first: .shop learn ${element}`);
-    ctx.spellName = words.replace(/\b\w/g, (c) => c.toUpperCase());
-  }
+  const spell = spells.pick(ctx.senderNum, words);
+  if (words && !spell) return ctx.reply("You haven't unlocked that. Check .move");
+  ctx.spellName = spell?.name;
+  if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
+  return require('./0duel').find((c) => c.name === 'blast').run(ctx);
+}
   if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
   const duel = require('./0duel').find((c) => c.name === 'blast');
   return duel.run(ctx);
