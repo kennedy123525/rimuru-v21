@@ -26,7 +26,7 @@ function castMagic(ctx) {
   if (words && !spell) return ctx.reply("You haven't unlocked that. Check .move");
   ctx.spellName = spell?.name;
   if (quest.inBattle(ctx.jid, ctx.senderNum)) return move('magic')(ctx);
-  return require('./0duel').find((c) => c.name === 'blast').run(ctx);
+  return require('./duel').find((c) => c.name === 'blast').run(ctx);
 }
 
 module.exports = [
