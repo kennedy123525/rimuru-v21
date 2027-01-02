@@ -1,6 +1,6 @@
 const settings = require('../lib/settings');
 const cards = require('../lib/cards');
-const { buildCardImage } = require('../lib/cardImage');
+const { buildCardImage, animateCard } = require('../lib/cardImage');
 
 module.exports = [
   {
@@ -43,12 +43,12 @@ module.exports = [
       }
 
       let n = 0;
-      const blocks = Object.entries(bySeries).map(([series, cards]) => {
-        const lines = cards.map((c) => {
+      const blocks = Object.entries(bySeries).map(([series, list]) => {
+        const lines = list.map((c) => {
           n += 1;
           return `┣━━ 🃏 ${n}. ${c.name}\n┃   ┣━ Rarity: ${c.rarity}`;
         });
-        return `╭━━━❮ 🃏 ${series.toUpperCase()} ❯━━━╮\n┃\n┃ 🃏 Cards: ${cards.length}\n┃\n${lines.join('\n')}\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
+        return `╭━━━❮ 🃏 ${series.toUpperCase()} ❯━━━╮\n┃\n┃ 🃏 Cards: ${list.length}\n┃\n${lines.join('\n')}\n╰━━━━━━━━━━━━━━━━━━━━━━━━━━╯`;
       });
 
       return ctx.reply(`Your cards (${mine.length} total)\n\n${blocks.join('\n\n')}`);
@@ -69,13 +69,22 @@ module.exports = [
   {
     name: 'viewcard', category: 'GAMES', menu: ['viewcard <number>'],
     run: async (ctx) => {
+      // Numbering follows .mycards, which groups cards by series
       const mine = settings.getCards(ctx.senderNum);
       if (!mine.length) return ctx.reply("You haven't claimed any cards yet.");
+      const series = [...new Set(mine.map((c) => c.series))];
+      const ordered = series.flatMap((s) => mine.filter((c) => c.series === s));
       const n = parseInt(ctx.argText, 10);
       if (!n || n < 1 || n > mine.length) return ctx.reply(`Give a number from 1 to ${mine.length}. Check .mycards first.`);
-      const card = mine[n - 1];
+      const card = ordered[n - 1];
       const png = await buildCardImage(card);
-      await ctx.sock.sendMessage(ctx.jid, { image: png, caption: `${card.name} (${card.rarity}) - ${card.series}` }, { quoted: ctx.msg });
+      const caption = `${card.name} (${card.rarity}) - ${card.series}`;
+      try {
+        const video = await animateCard(png);
+        await ctx.sock.sendMessage(ctx.jid, { video, gifPlayback: true, caption }, { quoted: ctx.msg });
+      } catch (e) {
+        await ctx.sock.sendMessage(ctx.jid, { image: png, caption }, { quoted: ctx.msg });
+      }
     },
   },
   {
@@ -92,7 +101,10 @@ module.exports = [
       if (!mine.length) return ctx.reply("You don't have any cards. Check .mycards.");
       if (!n || n < 1 || n > mine.length) return ctx.reply(`Give a number from 1 to ${mine.length}. Check .mycards first.\nUsage: .givecard <number> (reply or tag)`);
 
-      const card = settings.removeCardAt(ctx.senderNum, n - 1);
+      const series = [...new Set(mine.map((c) => c.series))];
+      const picked = series.flatMap((s) => mine.filter((c) => c.series === s))[n - 1];
+      const index = mine.indexOf(picked);
+      const card = settings.removeCardAt(ctx.senderNum, index);
       if (!card) return ctx.reply("Couldn't find that card. Check .mycards and try again.");
       settings.addCard(targetNum, card);
 
