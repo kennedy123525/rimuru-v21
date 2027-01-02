@@ -3,7 +3,6 @@ const { createStore } = require('../lib/jsonStore');
 const store = createStore('dungeon', { chats: [] });
 const guild = require('../lib/guild');
 const economy = require('../lib/economy');
-const settings = require('../lib/settings');
 const spells = require('../lib/spells');
 
 const HOURS_UTC = [7, 11, 15, 19];
@@ -25,8 +24,8 @@ function end(chat, run) {
   runs.delete(chat);
 }
 
-function nextFloor(sock, chat, run) {
-  run.floor = 1;
+function startBoss(sock, chat, run) {
+  run.started = true;
   run.boss = MONSTERS[rand(MONSTERS.length)];
   run.max = 600 * run.party.size;
   run.hp = run.max;
@@ -34,12 +33,12 @@ function nextFloor(sock, chat, run) {
     runs.delete(chat);
     say(sock, chat, '⏱️ The boss got away.');
   });
-  return `👹 *BOSS:* ${run.boss} (${run.hp} HP)\nEveryone use .hit or .cast <spell>`;
+  say(sock, chat, `👹 *BOSS:* ${run.boss} (${run.hp} HP)\nEveryone use .hit or .cast <spell>`);
 }
 
 function open(sock, chat) {
   if (runs.has(chat)) return false;
-  const run = { party: new Set(), floor: 0 };
+  const run = { party: new Set(), damage: {}, started: false };
   runs.set(chat, run);
   say(sock, chat, '🏚️ *A DUNGEON has opened!*\nReply .enter within 2 minutes (max 5).');
   arm(run, 2 * 60 * 1000, () => {
@@ -47,7 +46,7 @@ function open(sock, chat) {
       runs.delete(chat);
       return say(sock, chat, '🏚️ Nobody entered. The dungeon closed.');
     }
-    say(sock, chat, nextFloor(sock, chat, run));
+    startBoss(sock, chat, run);
   });
   return true;
 }
@@ -55,7 +54,7 @@ function open(sock, chat) {
 function fight(ctx, magic) {
   const run = runs.get(ctx.jid);
   const me = ctx.senderNum;
-  if (!run || !run.floor || !run.party.has(me)) return ctx.reply("You're not in a dungeon fight.");
+  if (!run || !run.started || !run.party.has(me)) return ctx.reply("You're not in a dungeon fight.");
   const m = guild.getMember(me);
   if (!m || m.hp <= 0) return ctx.reply("You're down. Use .rest.");
 
@@ -74,23 +73,21 @@ function fight(ctx, magic) {
     dmg = (m.gear.weapon ? 25 : 12) + rand(10) + guild.upgradeLevel(me, 'sword') * 20;
   }
 
+  run.damage[me] = (run.damage[me] || 0) + Math.min(dmg, run.hp);
   run.hp -= dmg;
   let text = `${magic ? '✨' : '⚔️'} ${ctx.pushName || 'You'} used ${move}: ${dmg} damage!`;
 
   if (run.hp <= 0) {
-    const money = 3000;
-    const ep = 100;
-    for (const n of run.party) {
-      if (!alive(n)) continue;
+    const pay = [[5000, 150], [3500, 120], [2500, 100]];
+    const ranks = Object.entries(run.damage).sort((a, b) => b[1] - a[1]);
+    const lines = ranks.map(([n, done], i) => {
+      const [money, ep] = pay[i] || [1500, 70];
       economy.addMoney(n, money);
       economy.addEp(n, ep);
-    }
-    text += `\n💀 The boss is dead! Survivors get ¥${money} and ${ep} EP.`;
-if (run.floor >= 1) {(ctx.jid, run);
-     end(ctx.jid, run);
-    return ctx.reply(`${text}\n🏆 You conquered the dungeon!`);
-  }
-    return ctx.reply(`${text}\n\n${nextFloor(ctx.sock, ctx.jid, run)}`);
+      return `${i + 1}. ••${n.slice(-4)}: ${done} damage, ¥${money} + ${ep} EP`;
+    });
+    end(ctx.jid, run);
+    return ctx.reply(`${text}\n💀 The boss is dead!\n\n${lines.join('\n')}`);
   }
 
   const taken = 30 + rand(20);
@@ -120,7 +117,7 @@ const commands = [
     name: 'enter', category: 'GAMES', menu: ['enter'],
     run: (ctx) => {
       const run = runs.get(ctx.jid);
-      if (!run || run.floor) return ctx.reply('No dungeon is open to enter.');
+      if (!run || run.started) return ctx.reply('No dungeon is open to enter.');
       if (!alive(ctx.senderNum)) return ctx.reply('Join a guild or .rest first.');
       if (run.party.has(ctx.senderNum)) return ctx.reply("You're already in.");
       if (run.party.size >= 5) return ctx.reply('The party is full.');
