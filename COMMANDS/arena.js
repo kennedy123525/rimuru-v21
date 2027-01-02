@@ -3,11 +3,11 @@ const economy = require('../lib/economy');
 const spells = require('../lib/spells');
 
 const FOES = [
-  { name: 'Rookie', hp: 150, atk: 15, money: 500, ep: 30 },
-  { name: 'Knight', hp: 350, atk: 35, money: 1500, ep: 60 },
-  { name: 'Champion', hp: 700, atk: 70, money: 3500, ep: 120 },
-  { name: 'Warlord', hp: 1200, atk: 120, money: 7000, ep: 220 },
-  { name: 'Demon King', hp: 2000, atk: 200, money: 15000, ep: 400 },
+  { name: 'Rookie', hp: 150, atk: 15, money: 500, ep: 30, chance: 35 },
+  { name: 'Knight', hp: 350, atk: 35, money: 1500, ep: 60, chance: 30 },
+  { name: 'Champion', hp: 700, atk: 70, money: 3500, ep: 120, chance: 20 },
+  { name: 'Warlord', hp: 1200, atk: 120, money: 7000, ep: 220, chance: 10 },
+  { name: 'Demon King', hp: 2000, atk: 200, money: 15000, ep: 400, chance: 5 },
 ];
 const TECHS = ['quick slash', 'cross cut', 'moon fang', 'dragon cleave', 'void edge', 'heaven splitter'];
 const COOLDOWN = 25 * 60 * 1000;
@@ -17,9 +17,14 @@ const key = (ctx) => `${ctx.jid}|${ctx.senderNum}`;
 const rand = (n) => Math.floor(Math.random() * n);
 const myTechs = (num) => TECHS.slice(0, guild.upgradeLevel(num, 'sword') + 1);
 
+function randomFoe() {
+  let roll = rand(100);
+  return FOES.find((f) => (roll -= f.chance) < 0);
+}
+
 function strike(ctx, magic) {
   const f = fights.get(key(ctx));
-  if (!f) return ctx.reply('Start a fight first: .arena 1-5');
+  if (!f) return ctx.reply('Start a fight first: .arena');
   const me = ctx.senderNum;
   const m = guild.getMember(me);
   if (!m) return ctx.reply('Join a guild first.');
@@ -44,7 +49,8 @@ function strike(ctx, magic) {
   }
 
   f.foeHp -= dmg;
-  let text = `${magic ? '✨' : '⚔️'} *${move}* deals ${dmg} damage!`;
+  const text = `${magic ? '✨' : '⚔️'} *${move}* deals ${dmg} damage!`;
+
   if (f.foeHp <= 0) {
     clearTimeout(f.timer);
     fights.delete(key(ctx));
@@ -65,26 +71,27 @@ function strike(ctx, magic) {
 
 module.exports = [
   {
-    name: 'arena', category: 'GAMES', menu: ['arena <1-5>'],
+    name: 'arena', category: 'ECONOMY', menu: ['arena'],
     run: (ctx) => {
       const me = ctx.senderNum;
       const m = guild.getMember(me);
       if (!m) return ctx.reply('Join a guild first: .guild <1-5>');
       if (fights.has(key(ctx))) return ctx.reply("You're already fighting. Use .tech or .spell");
-      const foe = FOES[parseInt(ctx.argText, 10) - 1];
-      if (!foe) {
-        return ctx.reply('🏟️ *ARENA*\n' + FOES.map((x, i) =>
-          `${i + 1}. ${x.name}: ¥${x.money}, ${x.ep} EP`).join('\n') + '\n\nPick with .arena 1-5');
-      }
       const left = economy.cooldownLeft(me, 'arena', COOLDOWN);
       if (left) return ctx.reply(`Arena opens for you in ${economy.fmtMs(left)}.`);
+
+      const foe = randomFoe();
       economy.setCooldown(me, 'arena');
       const f = { foe, foeHp: foe.hp, hp: m.maxHp };
       f.timer = setTimeout(() => fights.delete(key(ctx)), 5 * 60 * 1000);
       fights.set(key(ctx), f);
-      return ctx.reply(`🏟️ You face the *${foe.name}* (${foe.hp} HP)\nYour HP: ${f.hp}\n\n.tech <technique> or .spell <spell>\nTechniques: ${myTechs(me).join(', ')}`);
+
+      return ctx.reply(
+        `🏟️ You face the *${foe.name}* (${foe.hp} HP)\n` +
+        `Reward: ¥${foe.money}, ${foe.ep} EP\nYour HP: ${f.hp}\n\n` +
+        `.tech <technique> or .spell <spell>\nTechniques: ${myTechs(me).join(', ')}`);
     },
   },
-  { name: 'tech', category: 'GAMES', menu: ['tech <technique>'], run: (ctx) => strike(ctx, false) },
-  { name: 'spell', category: 'GAMES', menu: ['spell <name>'], run: (ctx) => strike(ctx, true) },
+  { name: 'tech', category: 'ECONOMY', menu: ['tech <technique>'], run: (ctx) => strike(ctx, false) },
+  { name: 'spell', category: 'ECONOMY', menu: ['spell <name>'], run: (ctx) => strike(ctx, true) },
 ];
