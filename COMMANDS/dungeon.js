@@ -26,14 +26,15 @@ function end(chat, run) {
 }
 
 function nextFloor(sock, chat, run) {
-  run.floor += 1;
-  run.max = (run.floor * 80 + 40) * run.party.size;
+  run.floor = 1;
+  run.boss = MONSTERS[rand(MONSTERS.length)];
+  run.max = 600 * run.party.size;
   run.hp = run.max;
-  arm(run, 3 * 60 * 1000, () => {
+  arm(run, 5 * 60 * 1000, () => {
     runs.delete(chat);
-    say(sock, chat, '⏱️ The party took too long. The dungeon closed.');
+    say(sock, chat, '⏱️ The boss got away.');
   });
-  return `🏚️ *Floor ${run.floor}/5:* ${MONSTERS[run.floor - 1]} (${run.hp} HP)\nUse .hit or .cast <spell>`;
+  return `👹 *BOSS:* ${run.boss} (${run.hp} HP)\nEveryone use .hit or .cast <spell>`;
 }
 
 function open(sock, chat) {
@@ -77,22 +78,22 @@ function fight(ctx, magic) {
   let text = `${magic ? '✨' : '⚔️'} ${ctx.pushName || 'You'} used ${move}: ${dmg} damage!`;
 
   if (run.hp <= 0) {
-    const money = run.floor * 500;
-    const ep = run.floor * 15;
+    const money = 3000;
+    const ep = 100;
     for (const n of run.party) {
       if (!alive(n)) continue;
       economy.addMoney(n, money);
       economy.addEp(n, ep);
     }
-    text += `\n💀 Floor ${run.floor} cleared! Survivors get ¥${money} and ${ep} EP.`;
-    if (run.floor >= 5) {
-      end(ctx.jid, run);
-      return ctx.reply(`${text}\n🏆 You conquered the dungeon!`);
-    }
+    text += `\n💀 The boss is dead! Survivors get ¥${money} and ${ep} EP.`;
+if (run.floor >= 1) {(ctx.jid, run);
+     end(ctx.jid, run);
+    return ctx.reply(`${text}\n🏆 You conquered the dungeon!`);
+  }
     return ctx.reply(`${text}\n\n${nextFloor(ctx.sock, ctx.jid, run)}`);
   }
 
-  const taken = 8 + run.floor * 6 + rand(10);
+  const taken = 30 + rand(20);
   guild.damage(me, taken);
   text += `\nMonster HP: ${run.hp}/${run.max}\nIt hit back for ${taken}. Your HP: ${guild.getMember(me).hp}`;
   if (![...run.party].some(alive)) {
