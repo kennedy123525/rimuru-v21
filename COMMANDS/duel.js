@@ -1,14 +1,20 @@
+
 const spells = require('../lib/spells');
 const guild = require('../lib/guild');
+const economy = require('../lib/economy');
 const { numberOf } = require('../lib/jid');
 
 const duels = new Map(); // one duel per chat
 
 const tag = (n, f) => `@${f.jids[n].split('@')[0]}`;
+const canPay = (num, bet) => economy.getUser(num).money >= bet;
 
-function setTimer(chat, duel, ms) {
-  clearTimeout(duel.timer);
-  duel.timer = setTimeout(() => duels.delete(chat), ms);
+function setTimer(chat, f, ms) {
+  clearTimeout(f.timer);
+  f.timer = setTimeout(() => {
+    if (f.started && f.bet) Object.keys(f.jids).forEach((n) => economy.addMoney(n, f.bet));
+    duels.delete(chat);
+  }, ms);
 }
 
 function finish(ctx, f, winner, loser, text) {
@@ -16,7 +22,9 @@ function finish(ctx, f, winner, loser, text) {
   duels.delete(ctx.jid);
   guild.addStat(winner, 'wins');
   guild.addStat(loser, 'losses');
-  return ctx.reply(`${text}\n🏆 ${tag(winner, f)} wins the duel!`,
+  if (f.bet) economy.addMoney(winner, f.bet * 2);
+  const prize = f.bet ? ` and takes ¥${f.bet * 2}` : '';
+  return ctx.reply(`${text}\n🏆 ${tag(winner, f)} wins the duel${prize}!`,
     { mentions: Object.values(f.jids) });
 }
 
@@ -37,11 +45,11 @@ function hit(ctx, magic) {
     : 10 + Math.floor(Math.random() * 11);
   if (magic ? m.gear.magic : m.gear.weapon) dmg += 5;
   const cast = magic ? spells.pick(me, ctx.spellName || '') : null;
-dmg += magic ? spells.power(cast) : guild.upgradeLevel(me, 'sword') * 20;
+  dmg += magic ? spells.power(cast) : guild.upgradeLevel(me, 'sword') * 20;
 
   f.hp[foe] = Math.max(0, f.hp[foe] - dmg);
   const spell = cast?.name;
-  const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)}${magic && spell ? ` casts ${spell} and` : ''} deals ${dmg} damage!`;
+  const text = `${magic ? '✨' : '⚔️'} ${tag(me, f)}${spell ? ` casts ${spell} and` : ''} deals ${dmg} damage!`;
   if (f.hp[foe] === 0) return finish(ctx, f, me, foe, text);
 
   f.turn = foe;
@@ -53,27 +61,30 @@ dmg += magic ? spells.power(cast) : guild.upgradeLevel(me, 'sword') * 20;
 
 module.exports = [
   {
-    name: 'duel', category: 'GAMES', menu: ['duel @user'],
+    name: 'duel', category: 'GAMES', menu: ['duel @user <amount>'],
     run: (ctx) => {
       if (!ctx.isGroup) return ctx.reply('Groups only.');
       if (duels.has(ctx.jid)) return ctx.reply('A duel is already open here.');
       const jid = ctx.mentioned[0] || ctx.ctxInfo?.participant;
-      if (!jid) return ctx.reply('Tag or reply to someone: .duel @user');
+      if (!jid) return ctx.reply('Tag or reply to someone: .duel @user 500');
       const me = ctx.senderNum;
       const foe = numberOf(jid);
       if (foe === me) return ctx.reply("You can't duel yourself.");
       if (!guild.getMember(me) || !guild.getMember(foe)) {
         return ctx.reply('Both players must join a guild first.');
       }
+      const bet = parseInt((ctx.args || []).find((a) => /^\d+$/.test(a)), 10) || 0;
+      if (!canPay(me, bet)) return ctx.reply("You don't have that much in your wallet.");
+      if (!canPay(foe, bet)) return ctx.reply("They don't have that much in their wallet.");
       const f = {
         jids: { [me]: ctx.sender, [foe]: jid },
         hp: { [me]: guild.getMember(me).maxHp, [foe]: guild.getMember(foe).maxHp },
-        challenger: me, target: foe, turn: me, started: false,
+        challenger: me, target: foe, turn: me, started: false, bet,
       };
       duels.set(ctx.jid, f);
       setTimer(ctx.jid, f, 2 * 60 * 1000);
       return ctx.reply(
-        `⚔️ ${tag(me, f)} challenges ${tag(foe, f)}!\nReply .daccept or .ddecline within 2 minutes.`,
+        `⚔️ ${tag(me, f)} challenges ${tag(foe, f)}!${bet ? `\n💰 Bet: ¥${bet} each` : ''}\nReply .daccept or .ddecline within 2 minutes.`,
         { mentions: Object.values(f.jids) });
     },
   },
@@ -82,6 +93,9 @@ module.exports = [
     run: (ctx) => {
       const f = duels.get(ctx.jid);
       if (!f || f.started || f.target !== ctx.senderNum) return ctx.reply('No challenge for you.');
+      const players = Object.keys(f.jids);
+      if (!players.every((n) => canPay(n, f.bet))) return ctx.reply("Someone can't cover the bet anymore.");
+      if (f.bet) players.forEach((n) => economy.removeMoney(n, f.bet));
       f.started = true;
       setTimer(ctx.jid, f, 3 * 60 * 1000);
       return ctx.reply(
